@@ -61,9 +61,9 @@ Zusätzlich vorhandene Repository-Anweisungen und bestehende Projektkonventionen
 - Wochenprofil mit Budget je Wochentag und Ausnahmen je Kalenderdatum. Tagesausnahme hat Vorrang.
 - Die automatische Auswahl wiederkehrender Aufgaben hält das verbleibende Budget ein. Nicht passende Aufgaben auslassen, passende kürzere suchen. Keine automatische Teilung.
 - Bereits heute erledigte wiederkehrende Aufgaben verbrauchen heutiges Budget genau einmal. Für Restplanung keine negative verfügbare Zeit verwenden.
-- Einmalige Aufgaben: „Zählt zum Tagesbudget“ ist je Einzelaufgabe wählbar (F39, PLANUNGSREGELN.md §16), Standard für neue Aufgaben: zählt – dann Planung wie wiederkehrende. Ohne Budget erscheinen sie ab Fälligkeit zusätzlich, verbrauchen kein Budget (auch nicht bei vorzeitiger Erledigung) und bleiben bei null Restbudget sichtbar. Vorhandene einmalige Aufgaben behalten „kein Budget“.
+- Einmalige Aufgaben und einmalige Arbeitspakete: „Zählt zum Tagesbudget“ ist je Aufgabe bzw. Paket wählbar (F39, PLANUNGSREGELN.md §16), Standard für neue: zählt – dann Planung wie wiederkehrende. Ohne Budget erscheinen sie ab Fälligkeit zusätzlich, verbrauchen kein Budget (auch nicht bei vorzeitiger Erledigung) und bleiben bei null Restbudget sichtbar. Vorhandene einmalige Aufgaben und Pakete behalten „kein Budget“.
 - Nicht mehr passende fällige wiederkehrende Aufgaben im aufklappbaren Bereich „Weitere fällige Aufgaben“ anzeigen. Dortiges Abhaken ist erlaubt.
-- Bewusstes manuelles Erledigen darf das Budget überschreiten. Überschreitung anzeigen, nicht die tatsächliche Erledigung blockieren. Automatische Vorschläge überschreiten das Budget weiterhin nicht.
+- Bewusstes manuelles Erledigen darf das Budget überschreiten. Überschreitung als Lob (grün) anzeigen, nicht als Warnung, und nicht die tatsächliche Erledigung blockieren. Automatische Vorschläge überschreiten das Budget weiterhin nicht.
 - Heute fällige Aufgaben lassen sich aus „Weitere fällige Aufgaben“ manuell vorziehen (F40, §17): vor der Automatik, belegt Budget, gilt gespeichert für heute.
 - Zukünftige Aufgaben nicht automatisch vorziehen. Der Nutzer darf sie aus einer zukünftigen Tagesansicht bereits heute abhaken; Verbrauch zählt heute.
 
@@ -82,7 +82,8 @@ Zusätzlich vorhandene Repository-Anweisungen und bestehende Projektkonventionen
 
 - Geschätzte Minuten beim tatsächlichen Abhaken festhalten. Spätere Änderungen der Dauer verändern alte Erledigungen und deren Budgetbeiträge nicht.
 - Rückgängig nur direkt nach dem Abhaken; keine spätere Rücknahme über den Verlauf erforderlich. Fälligkeit, Überfälligkeitsbonus, Budget und Statistik gemeinsam korrigieren.
-- Bonusstatistik: erledigte Aufgaben und geschätzte Minuten pro Tag, inklusive einmaliger Aufgaben. Kein Timer erforderlich.
+- Bonusstatistik: erledigte Aufgaben und geschätzte Minuten pro Tag, inklusive einmaliger Aufgaben, als Balkendiagramm (X Tage, Y Gesamtzeit, Balken über der Sollzeit grün, F45). Kein Timer erforderlich.
+- Heute erledigte Aufgaben bleiben in „Heute“ abgehakt und ausgegraut unter den offenen stehen (F43). Aufgabenliste nach Bereich gruppiert und sortiert (F42).
 - Tatsächlicher Erledigungstag ist maßgeblich, nicht ursprünglicher Plan- oder Fälligkeitstag.
 
 ## Technische Umsetzung

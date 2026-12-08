@@ -2,7 +2,9 @@
 
 ## Status und Ziel
 
-**Bestätigter Wunsch:** Eine kleine Statistik zeigt je Tag die Anzahl erledigter Aufgaben und die Summe ihrer geschätzten Dauern, einschließlich einmaliger Aufgaben. Sie ist eine Bonusfunktion, nachrangig zur Aufgabenverwaltung und Planung. Die konkrete Darstellung ist noch offen.
+**Bestätigter Wunsch:** Eine kleine Statistik zeigt je Tag die Anzahl erledigter Aufgaben und die Summe ihrer geschätzten Dauern, einschließlich einmaliger Aufgaben. Sie ist eine Bonusfunktion, nachrangig zur Aufgabenverwaltung und Planung.
+
+**Bestätigte Darstellung (8. Dezember 2026):** Ein kleines Balkendiagramm. X-Achse: die einzelnen Tage. Y-Achse: die Gesamtzeit des Tages (Summe der festgehaltenen geschätzten Minuten aller tatsächlichen Erledigungen, einschließlich einmaliger Aufgaben ohne Budget). Jeder Balken, der die Sollzeit des Tages überschreitet, ist grün. Sollzeit ist das Tagesbudget dieses Tages. Umsetzungsdetails (Zeitraum, Sollzeit vergangener Tage, Markierung) stehen in IMPLEMENTIERUNGSANNAHMEN.md (A16, A47–A49).
 
 ## Abgrenzung zur Vorschau
 

@@ -23,7 +23,7 @@ import {
 export const DB_NAME = 'redo';
 
 /** Version des gespeicherten Datenmodells (auch in Sicherungsdateien). */
-export const DATA_SCHEMA_VERSION = 6;
+export const DATA_SCHEMA_VERSION = 7;
 
 const STORE = {
   tasks: 'tasks',
@@ -67,6 +67,9 @@ const MIGRATIONS: Migration[] = [
   (db) => {
     db.createObjectStore(STORE.sync, { keyPath: 'key' });
   },
+  // Version 7: Budgetbezug je Arbeitspaket. Bestehende einmalige Pakete behalten
+  // ihr bisheriges Verhalten (kein Budget); ergänzt beim Laden (normalizePackage).
+  () => undefined,
 ];
 
 /** Ergänzt Felder, die in älteren Datenständen fehlen. */
@@ -79,6 +82,13 @@ export function normalizeTask(task: Task): Task {
     countsTowardBudget:
       task.countsTowardBudget ??
       ((task.packageId ?? null) !== null || task.recurrence.kind !== 'once'),
+  };
+}
+
+export function normalizePackage(workPackage: WorkPackage): WorkPackage {
+  return {
+    ...workPackage,
+    countsTowardBudget: workPackage.countsTowardBudget ?? workPackage.recurrence.kind !== 'once',
   };
 }
 
@@ -179,7 +189,7 @@ export async function openRepository(
     const defaults = createEmptyData();
     return {
       tasks: tasks.map(normalizeTask),
-      packages,
+      packages: packages.map(normalizePackage),
       areas,
       completions: completions.map(normalizeCompletion),
       budget: budget?.value ?? defaults.budget,

@@ -247,6 +247,7 @@ describe('Wegklicken (nicht nötig)', () => {
       recurrence: { kind: 'interval', every: 7, unit: 'day' },
       dueDate: TUESDAY,
       done: false,
+      countsTowardBudget: true,
       createdAt: '2026-12-01T00:00:00.000Z',
       updatedAt: '2026-12-01T00:00:00.000Z',
     };

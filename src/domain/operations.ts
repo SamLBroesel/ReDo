@@ -430,7 +430,7 @@ function finishUnit(
       day: today,
       completedAt,
       minutes: task.durationMinutes,
-      countsTowardBudget: recurring && !skipped,
+      countsTowardBudget: (recurring || workPackage.countsTowardBudget) && !skipped,
       taskName: task.name,
       previousDueDate: task.dueDate,
       previousDone: false,
@@ -568,6 +568,13 @@ export interface PackageInput {
   importance: Importance;
   recurrence: Recurrence;
   dueDate: IsoDate;
+  /** Nur für einmalige Pakete wählbar; wiederkehrende zählen immer. */
+  countsTowardBudget: boolean;
+}
+
+/** Budgetbezug eines Pakets: wiederkehrende immer, einmalige nach Wahl. */
+function packageBudgetOf(input: PackageInput): boolean {
+  return isRecurring(input.recurrence) || input.countsTowardBudget;
 }
 
 export function validatePackageInput(input: PackageInput): string[] {
@@ -604,6 +611,7 @@ export function createPackage(
     recurrence: normalizeRecurrence(input.recurrence),
     dueDate: input.dueDate,
     done: false,
+    countsTowardBudget: packageBudgetOf(input),
     createdAt: now,
     updatedAt: now,
   };
@@ -630,6 +638,7 @@ export function updatePackage(
         importance: input.importance,
         recurrence: normalizeRecurrence(input.recurrence),
         dueDate: input.dueDate,
+        countsTowardBudget: packageBudgetOf(input),
         updatedAt: ctx.now(),
       },
     ],
@@ -667,8 +676,8 @@ export function deletePackage(
       packageId: null,
       importance: workPackage.importance,
       recurrence: { ...workPackage.recurrence },
-      // Einmalige Pakete verbrauchten kein Budget – ihre Aufgaben ebenso wenig.
-      countsTowardBudget: recurring,
+      // Budgetbezug des Pakets übernehmen (einmalige Pakete ggf. ohne Budget).
+      countsTowardBudget: recurring || workPackage.countsTowardBudget,
       updatedAt: now,
     };
     if (!member.done) return { ...base, dueDate: workPackage.dueDate, done: false };

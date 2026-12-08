@@ -91,6 +91,11 @@ export interface WorkPackage {
   dueDate: IsoDate;
   /** Nur für einmalige Pakete: alle Aufgaben erledigt. */
   done: boolean;
+  /**
+   * Zählt zum Tagesbudget. Wiederkehrende Pakete immer (`true`). Einmalige
+   * Pakete wählbar (Standard für neue Pakete `true`); ohne Budget erscheinen sie zusätzlich.
+   */
+  countsTowardBudget: boolean;
   createdAt: string;
   updatedAt: string;
 }

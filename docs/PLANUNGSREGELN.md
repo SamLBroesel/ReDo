@@ -88,7 +88,7 @@ Beispiel: Tagesbudget 60 Minuten, davon 20 Minuten durch erledigte wiederkehrend
 
 Für die automatische Auswahl gilt eine nicht negative Restzeit: Nach vollständigem Verbrauch werden keine weiteren wiederkehrenden Aufgaben automatisch aufgenommen. Erledigung darf bei Neuberechnung oder Anzeige in mehreren Tagesansichten nicht mehrfach angerechnet werden.
 
-**Bestätigt:** Bewusstes manuelles Erledigen, auch vorzeitig, ist bei ausgeschöpftem Budget erlaubt. Die App zeigt die Überschreitung an. Für weitere automatische Vorschläge ist die Restzeit dann null; es findet keine automatische Überschreitung statt. Einmalige Aufgaben erhöhen weiterhin nicht den Budgetverbrauch.
+**Bestätigt:** Bewusstes manuelles Erledigen, auch vorzeitig, ist bei ausgeschöpftem Budget erlaubt. Die App zeigt die Überschreitung an – als Lob, nicht als Warnung (bestätigt 8. Dezember 2026). Für weitere automatische Vorschläge ist die Restzeit dann null; es findet keine automatische Überschreitung statt. Einmalige Aufgaben erhöhen weiterhin nicht den Budgetverbrauch.
 
 Beispiel: 60 Minuten Budget und 70 Minuten tatsächlich erledigte wiederkehrende Aufgaben ergeben null Minuten Restzeit und eine angezeigte Überschreitung von zehn Minuten.
 
@@ -196,7 +196,7 @@ Löschen ist keine Rücknahme früherer Erledigungen. Die Datenhaltung muss Stat
 - **Einzeln abhaken:** Jede Aufgabe behält ihre eigene geschätzte Dauer und wird einzeln abgehakt. Erledigung, festgehaltene Minuten, Budgetverbrauch und Statistik entstehen je Aufgabe am tatsächlichen Erledigungstag.
 - **Neue Runde erst nach allen Aufgaben:** Solange noch eine Aufgabe des Pakets offen ist, bleibt das Paket mit seiner bisherigen Fälligkeit offen; erledigte Aufgaben erscheinen bis dahin nicht erneut. Mit der letzten Aufgabe beginnt die nächste Runde – bei Intervallen ab dem Tag dieser letzten Erledigung, bei Wochentagsregeln nach §3 und §10 – und alle Aufgaben sind wieder offen. Auch für Pakete gibt es höchstens eine offene Runde; verpasste Termine erzeugen keine weiteren.
 - **Zeitbudget ganz oder gar nicht:** Ein wiederkehrendes Paket wird mit der Summe seiner noch offenen Aufgaben eingeplant oder gar nicht. Passt es nicht, erscheint es unter „Weitere fällige Aufgaben“ und die Auswahl sucht passende kürzere Einheiten (§6). Eine automatische Teilung findet nicht statt.
-- **Einmalige Pakete:** Ein Paket ohne Rhythmus folgt §4: Es erscheint ab Fälligkeit zusätzlich, verbraucht kein Budget, auch nicht bei vorzeitiger Erledigung, und ist abgeschlossen, wenn alle Aufgaben erledigt sind.
+- **Einmalige Pakete:** Ein Paket ohne Rhythmus ist abgeschlossen, wenn alle Aufgaben erledigt sind. Ob es zum Tagesbudget zählt, ist wie bei einmaligen Einzelaufgaben wählbar (§16, bestätigt 8. Dezember 2026). Mit Budget wird es wie ein wiederkehrendes Paket ganz oder gar nicht eingeplant und jede abgehakte Aufgabe verbraucht Budget. Ohne Budget folgt es §4: Es erscheint ab Fälligkeit zusätzlich und verbraucht kein Budget, auch nicht bei vorzeitiger Erledigung.
 - **Vorschau:** Mit Erledigungsannahme gilt eine eingeplante Paketrunde am Tag ihrer Einplanung als vollständig erledigt (nur simuliert). Ohne Erledigungsannahme erscheint das offene Paket höchstens einmal je Tagesplan.
 - **Rückgängig:** Wie §11, je Aufgabe. Wird die rundenabschließende Aufgabe zurückgenommen, gilt wieder die vorherige Paketfälligkeit; die anderen Aufgaben bleiben in der laufenden Runde erledigt.
 
@@ -227,13 +227,13 @@ Umsetzungsdetails (Speicherung, Arbeitspakete, Bedienung) stehen in IMPLEMENTIER
 
 ## 16. Einmalige Aufgaben im Zeitbudget
 
-**Bestätigt (8. Dezember 2026):** Bei einmaligen Einzelaufgaben ist wählbar, ob sie zum Tagesbudget zählen. Das ändert §4 und §10 für diese Aufgaben.
+**Bestätigt (8. Dezember 2026):** Bei einmaligen Einzelaufgaben und – ebenfalls bestätigt am 8. Dezember 2026 – bei einmaligen Arbeitspaketen ist wählbar, ob sie zum Tagesbudget zählen. Das ändert §4 und §10 für diese Aufgaben.
 
 - **Standard:** Neue einmalige Aufgaben zählen zum Budget.
 - **Mit Budget:** Die Aufgabe wird wie eine wiederkehrende nach §6 eingeplant: nach Priorität, nur wenn ihre ganze Dauer in die Restzeit passt, sonst unter „Weitere fällige Aufgaben“. Abhaken – auch vorzeitig aus einer zukünftigen Ansicht – verbraucht heutiges Budget. In der Vorschau mit Erledigungsannahme gilt sie nur als erledigt, wenn sie eingeplant war (§7).
 - **Ohne Budget:** Unverändert nach §4: zusätzlich sichtbar, auch bei null Restbudget, ohne Budgetverbrauch.
-- **Geltung:** Wiederkehrende Aufgaben zählen immer. Arbeitspakete folgen §13; einmalige Pakete bleiben ohne Budget.
-- **Bestand:** Vor dieser Änderung angelegte einmalige Aufgaben zählen weiterhin nicht zum Budget. Bereits erfasste Erledigungen ändern sich nicht.
+- **Geltung:** Wiederkehrende Aufgaben und Pakete zählen immer. Einmalige Pakete: Standard für neue Pakete „zählt“; das Paket wird ganz oder gar nicht eingeplant (§13), seine Aufgaben verbrauchen beim Abhaken einzeln Budget.
+- **Bestand:** Vor dieser Änderung angelegte einmalige Aufgaben und Pakete zählen weiterhin nicht zum Budget. Bereits erfasste Erledigungen ändern sich nicht.
 
 Umsetzungsdetails stehen in IMPLEMENTIERUNGSANNAHMEN.md (A34–A35).
 

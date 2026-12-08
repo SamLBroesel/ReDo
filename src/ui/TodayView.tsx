@@ -1,14 +1,34 @@
+import { useMemo } from 'preact/hooks';
 import { usePreview } from '../app/hooks';
 import type { AppState } from '../app/store';
 import { formatLongDate } from '../domain/dates';
 import { EmptyState, Icon } from './components';
-import { DayPlanView } from './DayPlanView';
+import { DayPlanView, type DoneEntry } from './DayPlanView';
 
 export function TodayView({ state }: { state: AppState }) {
   // Der heutige Plan ist in beiden Vorschaumodi identisch.
   const [plan] = usePreview(state, state.data.settings.assumeCompletion);
   const { data, today } = state;
   const budgetMissing = data.budget.weekly.every((minutes) => minutes === 0);
+  // Heute tatsächlich erledigt (ohne Weggeklicktes), in Erledigungsreihenfolge.
+  const doneToday = useMemo((): DoneEntry[] => {
+    const areaNames = new Map(data.areas.map((area) => [area.id, area.name]));
+    const packageNames = new Map(data.packages.map((p) => [p.id, p.name]));
+    const tasks = new Map(data.tasks.map((task) => [task.id, task]));
+    return data.completions
+      .filter((completion) => completion.day === today && !completion.skipped)
+      .sort((a, b) => (a.completedAt < b.completedAt ? -1 : a.completedAt > b.completedAt ? 1 : 0))
+      .map((completion) => {
+        const areaId = tasks.get(completion.taskId)?.areaId ?? null;
+        return {
+          completion,
+          areaName: areaId ? (areaNames.get(areaId) ?? null) : null,
+          packageName: completion.packageId
+            ? (packageNames.get(completion.packageId) ?? null)
+            : null,
+        };
+      });
+  }, [data.completions, data.tasks, data.areas, data.packages, today]);
 
   return (
     <div class="view">
@@ -40,7 +60,15 @@ export function TodayView({ state }: { state: AppState }) {
               </span>
             </p>
           )}
-          {plan && <DayPlanView plan={plan} today={today} areas={data.areas} allowReorder />}
+          {plan && (
+            <DayPlanView
+              plan={plan}
+              today={today}
+              areas={data.areas}
+              allowReorder
+              doneToday={doneToday}
+            />
+          )}
         </>
       )}
     </div>

@@ -162,11 +162,14 @@ export function isRecurringItem(item: PlannedItem): boolean {
 
 /**
  * Wird im Zeitbudget eingeplant: wiederkehrende Einheiten sowie einmalige
- * Einzelaufgaben, die zum Budget zählen. Einmalige Pakete und einmalige
- * Aufgaben ohne Budget erscheinen zusätzlich.
+ * Aufgaben und Pakete, die zum Budget zählen. Einmalige Einheiten ohne Budget
+ * erscheinen zusätzlich.
  */
 export function isBudgetedItem(item: PlannedItem): boolean {
-  return isRecurringItem(item) || (item.kind === 'task' && item.task.countsTowardBudget);
+  return (
+    isRecurringItem(item) ||
+    (item.kind === 'task' ? item.task.countsTowardBudget : item.package.countsTowardBudget)
+  );
 }
 
 /**

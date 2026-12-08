@@ -219,8 +219,9 @@ try {
   );
   await go('#/statistik');
   check(
-    await page.getByText('1 Aufgabe', { exact: true }).first().isVisible(),
-    'Statistik zählt die echte Erledigung',
+    (await page.locator('.chart__bar').count()) >= 1 &&
+      (await page.getByText(/^1 Aufgabe · 20 Min./).isVisible()),
+    'Statistik zeigt die echte Erledigung als Balken',
   );
   await page.screenshot({ path: join(shots, '05-statistik.png'), fullPage: true });
 
@@ -230,15 +231,28 @@ try {
   const packageDialog = page.getByRole('dialog', { name: 'Arbeitspaket anlegen' });
   await packageDialog.getByLabel('Name des Arbeitspakets').fill('Fensterpaket');
   await packageDialog.getByText('Keine', { exact: true }).click();
-  await packageDialog.getByRole('button', { name: 'Speichern' }).click();
-  for (const [index, member] of ['Fensterbrett abwischen', 'Rahmen putzen'].entries()) {
-    if (index > 0) await page.getByRole('button', { name: 'Aufgabe zum Paket hinzufügen' }).click();
-    const memberDialog = page.getByRole('dialog', { name: 'Aufgabe hinzufügen' });
+  // Einmalige Pakete zählen standardmäßig zum Budget; hier bewusst „zusätzlich“.
+  const packageBudget = packageDialog.getByRole('switch', { name: /Zählt zum Tagesbudget/ });
+  check(await packageBudget.isChecked(), 'Einmaliges Paket zählt standardmäßig zum Budget');
+  await packageBudget.uncheck();
+  await packageDialog.getByRole('button', { name: 'Speichern und Aufgaben hinzufügen' }).click();
+  // Das Paketfenster bleibt offen; Aufgaben werden nacheinander darin hinzugefügt.
+  const openPackage = page.getByRole('dialog', { name: 'Aufgaben zum Arbeitspaket hinzufügen' });
+  for (const member of ['Fensterbrett abwischen', 'Rahmen putzen']) {
+    await openPackage.getByRole('button', { name: 'Aufgabe hinzufügen', exact: true }).click();
+    const memberDialog = page.getByRole('dialog', { name: 'Aufgabe hinzufügen', exact: true });
     await memberDialog.getByLabel('Name', { exact: true }).fill(member);
     await memberDialog.getByLabel('Geschätzte Dauer (Minuten)').fill('5');
     await memberDialog.getByRole('button', { name: 'Speichern' }).click();
     await memberDialog.waitFor({ state: 'hidden' });
   }
+  check(
+    (await openPackage.getByText('2 Aufgaben · 10 Min.').isVisible()) &&
+      (await openPackage.getByText('Rahmen putzen').isVisible()),
+    'Paketfenster bleibt offen und listet die hinzugefügten Aufgaben',
+  );
+  await openPackage.getByRole('button', { name: 'Fertig' }).click();
+  await openPackage.waitFor({ state: 'hidden' });
   await go('#/heute');
   const checkFrame = page.getByRole('button', { name: '„Rahmen putzen“ erledigen' });
   await checkFrame.waitFor();

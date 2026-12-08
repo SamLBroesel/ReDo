@@ -206,7 +206,12 @@ export function repairMergedData(data: AppData, today: IsoDate, now: string): Ap
     return next;
   });
 
-  const packages = data.packages.map((workPackage) => {
+  const packages = data.packages.map((input) => {
+    // Wiederkehrende Pakete zählen immer zum Budget.
+    const workPackage =
+      !input.countsTowardBudget && isRecurring(input.recurrence)
+        ? { ...input, countsTowardBudget: true, updatedAt: now }
+        : input;
     const members = packageMembers(tasks, workPackage.id);
     const allDone = members.length > 0 && members.every((member) => member.done);
     if (workPackage.done) {

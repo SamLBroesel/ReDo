@@ -1,47 +1,127 @@
-import { useMemo } from 'preact/hooks';
+import { useMemo, useState } from 'preact/hooks';
 import type { AppState } from '../app/store';
-import { addDays, dayRange, formatRelativeDay, formatShortDate } from '../domain/dates';
-import { dailyStatistics, type DayStatistic } from '../domain/statistics';
-import { EmptyState } from './components';
+import { formatLongDate, formatRelativeDay, weekdayOf, weekdayShort } from '../domain/dates';
+import { chartDays, type ChartDay } from '../domain/statistics';
+import { EmptyState, Icon } from './components';
 import { countLabel, minutesLabel } from './format';
 
-const RECENT_DAYS = 14;
+const CHART_DAYS = 14;
 
-function StatRow({ stat, label, max }: { stat: DayStatistic; label: string; max: number }) {
-  const width = max > 0 ? Math.max(stat.minutes > 0 ? 3 : 0, (stat.minutes / max) * 100) : 0;
+function dayTitle(day: string, today: string): string {
+  const relative = formatRelativeDay(day, today);
+  return /^(heute|gestern)$/.test(relative)
+    ? `${relative.replace(/^./, (c) => c.toUpperCase())}, ${formatLongDate(day)}`
+    : formatLongDate(day);
+}
+
+function barLabel(stat: ChartDay, today: string): string {
   return (
-    <li class={`stat${stat.count === 0 ? ' stat--empty' : ''}`}>
-      <span class="stat__day">{label}</span>
-      <span class="stat__values">
-        <strong>{countLabel(stat.count, 'Aufgabe', 'Aufgaben')}</strong>
-        <span>{minutesLabel(stat.minutes)} geschätzt</span>
-        {stat.count > 0 && (
-          <small>
-            im Budget {minutesLabel(stat.budgetMinutes)} · zusätzlich{' '}
-            {minutesLabel(stat.extraMinutes)}
-          </small>
-        )}
-      </span>
-      <span class="stat__bar" aria-hidden="true">
-        <span style={{ width: `${width}%` }} />
-      </span>
-    </li>
+    `${dayTitle(stat.day, today)}: ${minutesLabel(stat.minutes)} erledigt, ` +
+    `Sollzeit ${minutesLabel(stat.target)}` +
+    (stat.exceeded ? ', Sollzeit überschritten' : '')
+  );
+}
+
+/** Rundet die Skalenobergrenze auf volle 30 bzw. 60 Minuten. */
+function niceMax(value: number): number {
+  if (value <= 0) return 60;
+  const step = value > 180 ? 60 : 30;
+  return Math.ceil(value / step) * step;
+}
+
+/**
+ * Balkendiagramm der letzten 14 Tage: X-Achse Tage, Y-Achse Gesamtzeit.
+ * Balken über der Sollzeit (Tagesbudget) sind grün und tragen zusätzlich ein Häkchen.
+ */
+function StatsChart({ days, today }: { days: ChartDay[]; today: string }) {
+  const [selected, setSelected] = useState(today);
+  const max = niceMax(Math.max(...days.map((stat) => Math.max(stat.minutes, stat.target))));
+  const percent = (minutes: number) => `${(minutes / max) * 100}%`;
+  const current = days.find((stat) => stat.day === selected) ?? days[days.length - 1];
+
+  return (
+    <section class="chart" aria-label="Gesamtzeit der letzten 14 Tage">
+      <div class="chart__plot">
+        <div class="chart__axis" aria-hidden="true">
+          <span>{minutesLabel(max)}</span>
+          <span>{minutesLabel(max / 2)}</span>
+          <span>0</span>
+        </div>
+        <div class="chart__bars" role="group" aria-label="Tage">
+          <span class="chart__grid chart__grid--top" aria-hidden="true" />
+          <span class="chart__grid chart__grid--mid" aria-hidden="true" />
+          {days.map((stat) => (
+            <button
+              key={stat.day}
+              type="button"
+              class={`chart__col${stat.day === current?.day ? ' chart__col--selected' : ''}`}
+              aria-label={barLabel(stat, today)}
+              aria-pressed={stat.day === current?.day}
+              onClick={() => setSelected(stat.day)}
+            >
+              <span class="chart__track" aria-hidden="true">
+                {stat.minutes > 0 && (
+                  <span
+                    class={`chart__bar${stat.exceeded ? ' chart__bar--exceeded' : ''}`}
+                    style={{ height: percent(stat.minutes) }}
+                  >
+                    {stat.exceeded && <Icon name="check" size={12} />}
+                  </span>
+                )}
+                {stat.target > 0 && (
+                  <span class="chart__target" style={{ bottom: percent(stat.target) }} />
+                )}
+              </span>
+              <span class="chart__day" aria-hidden="true">
+                <span>{weekdayShort(weekdayOf(stat.day))}</span>
+                <span>{Number(stat.day.slice(8))}.</span>
+              </span>
+            </button>
+          ))}
+        </div>
+      </div>
+
+      <ul class="chart__legend" aria-hidden="true">
+        <li>
+          <span class="chart__swatch" /> unter Sollzeit
+        </li>
+        <li>
+          <span class="chart__swatch chart__swatch--exceeded" /> über Sollzeit
+        </li>
+        <li>
+          <span class="chart__swatch chart__swatch--target" /> Sollzeit
+        </li>
+      </ul>
+
+      {current && (
+        <p class={`chart__detail${current.exceeded ? ' chart__detail--exceeded' : ''}`}>
+          <strong>{dayTitle(current.day, today)}</strong>
+          <span>
+            {countLabel(current.count, 'Aufgabe', 'Aufgaben')} · {minutesLabel(current.minutes)} ·
+            Sollzeit {minutesLabel(current.target)}
+          </span>
+          {current.exceeded && (
+            <span class="chart__praise">
+              <Icon name="check" size={16} /> Sollzeit überschritten – stark!
+            </span>
+          )}
+        </p>
+      )}
+    </section>
   );
 }
 
 export function StatsView({ state }: { state: AppState }) {
   const { data, today } = state;
-  const stats = useMemo(() => dailyStatistics(data.completions), [data.completions]);
-  const byDay = new Map(stats.map((stat) => [stat.day, stat]));
-  const firstRecent = addDays(today, -(RECENT_DAYS - 1));
-  const recent = dayRange(firstRecent, RECENT_DAYS)
-    .reverse()
-    .map(
-      (day) => byDay.get(day) ?? { day, count: 0, minutes: 0, budgetMinutes: 0, extraMinutes: 0 },
-    );
-  const older = stats.filter((stat) => stat.day < firstRecent);
-  const max = Math.max(0, ...stats.map((stat) => stat.minutes));
-  const totals = recent.reduce(
+  const days = useMemo(
+    () => chartDays(data.completions, data.budget, today, CHART_DAYS),
+    [data.completions, data.budget, today],
+  );
+  const hasAny = useMemo(
+    () => data.completions.some((completion) => !completion.skipped),
+    [data.completions],
+  );
+  const totals = days.reduce(
     (sum, stat) => ({ count: sum.count + stat.count, minutes: sum.minutes + stat.minutes }),
     { count: 0, minutes: 0 },
   );
@@ -53,10 +133,10 @@ export function StatsView({ state }: { state: AppState }) {
         <p class="view__sub">Tatsächlich erledigt, nach Erledigungstag</p>
       </header>
 
-      {stats.length === 0 ? (
+      {!hasAny ? (
         <EmptyState title="Noch nichts erledigt">
-          Sobald du Aufgaben abhakst, siehst du hier pro Tag, wie viele es waren und wie viele
-          Minuten sie geschätzt gedauert haben.
+          Sobald du Aufgaben abhakst, siehst du hier pro Tag als Balken, wie viele Minuten du
+          geschafft hast – und ob du über deiner Sollzeit lagst.
         </EmptyState>
       ) : (
         <>
@@ -72,37 +152,12 @@ export function StatsView({ state }: { state: AppState }) {
               <span class="stat-summary__label">geschätzte Minuten</span>
             </div>
           </section>
+          <StatsChart days={days} today={today} />
           <p class="section__note">
-            Minuten sind die beim Abhaken hinterlegten Schätzungen, keine gemessene Zeit. Einmalige
-            Aufgaben zählen mit, belasten aber nicht das Zeitbudget.
+            Gesamtzeit = beim Abhaken hinterlegte Schätzungen aller erledigten Aufgaben, auch
+            einmaliger ohne Zeitbudget. Sollzeit = Tagesbudget laut aktuellem Wochenprofil und
+            Tagesausnahmen. Tippe auf einen Balken für Details.
           </p>
-          <ul class="stat-list">
-            {recent.map((stat) => (
-              <StatRow
-                key={stat.day}
-                stat={stat}
-                max={max}
-                label={
-                  stat.day === today || stat.day === addDays(today, -1)
-                    ? formatRelativeDay(stat.day, today).replace(/^./, (c) => c.toUpperCase())
-                    : formatShortDate(stat.day)
-                }
-              />
-            ))}
-          </ul>
-          {older.length > 0 && (
-            <details class="section further">
-              <summary class="section__header further__summary">
-                <h2>Ältere Tage</h2>
-                <span class="section__sum">{older.length}</span>
-              </summary>
-              <ul class="stat-list">
-                {older.map((stat) => (
-                  <StatRow key={stat.day} stat={stat} max={max} label={formatShortDate(stat.day)} />
-                ))}
-              </ul>
-            </details>
-          )}
         </>
       )}
     </div>

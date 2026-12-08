@@ -181,6 +181,7 @@ function readPackage(value: unknown, index: number, c: Checker): WorkPackage | n
     ),
     c.check(isIsoDate(value.dueDate), `${where}: ungültige Fälligkeit.`),
     c.check(typeof value.done === 'boolean', `${where}: ungültiger Erledigt-Status.`),
+    c.check(typeof value.countsTowardBudget === 'boolean', `${where}: Budgetbezug fehlt.`),
     c.check(
       isTimestamp(value.createdAt) && isTimestamp(value.updatedAt),
       `${where}: ungültige Zeitstempel.`,
@@ -188,6 +189,10 @@ function readPackage(value: unknown, index: number, c: Checker): WorkPackage | n
     recurrence !== null,
   ].every(Boolean);
   if (!ok || !recurrence) return null;
+  c.check(
+    value.countsTowardBudget === true || recurrence.kind === 'once',
+    `${where}: Nur einmalige Arbeitspakete können außerhalb des Budgets liegen.`,
+  );
   c.check(
     !(value.done === true && recurrence.kind !== 'once'),
     `${where}: Nur einmalige Arbeitspakete können abgeschlossen sein.`,
@@ -199,6 +204,7 @@ function readPackage(value: unknown, index: number, c: Checker): WorkPackage | n
     recurrence,
     dueDate: value.dueDate as string,
     done: value.done as boolean,
+    countsTowardBudget: value.countsTowardBudget as boolean,
     createdAt: value.createdAt as string,
     updatedAt: value.updatedAt as string,
   };
@@ -386,6 +392,24 @@ function migrateBackupData(formatVersion: number, data: unknown): unknown {
   if (formatVersion < 5 && isObject(current) && isObject(current.settings)) {
     // Format 4 → 5: vorgezogene Aufgaben je Tag
     current = { ...current, settings: { pulledForward: null, ...current.settings } };
+  }
+  if (formatVersion < 7 && isObject(current)) {
+    // Format 6 → 7: Budgetbezug je Arbeitspaket; einmalige behalten „kein Budget“.
+    current = {
+      ...current,
+      packages: Array.isArray(current.packages)
+        ? current.packages.map((workPackage) =>
+            isObject(workPackage)
+              ? {
+                  countsTowardBudget: !(
+                    isObject(workPackage.recurrence) && workPackage.recurrence.kind === 'once'
+                  ),
+                  ...workPackage,
+                }
+              : workPackage,
+          )
+        : current.packages,
+    };
   }
   return current;
 }

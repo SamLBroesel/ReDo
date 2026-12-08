@@ -21,6 +21,8 @@
   --color-warning-bg: #fff1dc;
   --color-warning-text: #7a3d00;
   --color-danger: #b4232a;
+  /* Erfolg (Statistik: über Sollzeit) – kräftiges Grün, ausreichend Kontrast zu Weiß */
+  --color-success: #1e8e3e;
 
   --radius-s: 8px;
   --radius-m: 14px;
@@ -419,16 +421,17 @@ a {
   font-weight: 700;
 }
 
-.budget-tile__overrun {
+/* Über dem Tagesbudget: Lob in Limettengrün statt Warnung */
+.budget-tile__praise {
   display: flex;
   align-items: center;
   gap: 6px;
   margin: 12px 0 0;
   padding: 8px 12px;
   border-radius: var(--radius-m);
-  background: var(--color-warning-bg);
-  color: var(--color-warning-text);
-  font-weight: 600;
+  background: var(--redo-lime);
+  color: var(--redo-ink);
+  font-weight: 700;
 }
 
 /* ---------- Abschnitte und Aufgaben ---------- */
@@ -1135,72 +1138,176 @@ select:focus-visible {
   font-size: 14px;
 }
 
-.stat-list {
-  margin: 0;
-  padding: 0;
-  list-style: none;
+/* Balkendiagramm: Tage (X) und Gesamtzeit (Y) */
+.chart {
+  padding: 14px 12px 12px;
   border-radius: var(--radius-m);
   background: var(--color-surface);
   box-shadow: var(--shadow-card);
-  overflow: hidden;
+  margin-bottom: 12px;
 }
 
-.stat {
-  display: grid;
-  grid-template-columns: 100px 1fr;
-  grid-template-areas:
-    'day values'
-    'day bar';
-  column-gap: 12px;
-  row-gap: 4px;
-  padding: 10px 14px;
-  border-bottom: 1px solid var(--color-line);
+.chart__plot {
+  display: flex;
+  gap: 6px;
 }
 
-.stat:last-child {
-  border-bottom: 0;
+.chart__axis {
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  /* Balkenhöhe plus eine Zeile: Beschriftungen mittig auf Maximum, Mitte und 0 */
+  height: 184px;
+  margin-top: -7px;
+  color: var(--color-text-muted);
+  font-size: 11px;
+  line-height: 14px;
+  text-align: right;
+  white-space: nowrap;
 }
 
-.stat__day {
-  grid-area: day;
-  font-weight: 600;
+.chart__bars {
+  position: relative;
+  display: flex;
+  flex: 1;
+  gap: 2px;
+  min-width: 0;
 }
 
-.stat__values {
-  grid-area: values;
+.chart__grid {
+  position: absolute;
+  left: 0;
+  right: 0;
+  border-top: 1px solid var(--color-line);
+  pointer-events: none;
+}
+
+.chart__grid--top {
+  top: 0;
+}
+
+.chart__grid--mid {
+  top: 85px;
+}
+
+.chart__col {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 4px;
+  min-width: 0;
+  padding: 0;
+  border: 0;
+  border-radius: var(--radius-s);
+  background: transparent;
+  color: var(--color-text-muted);
+  font: inherit;
+  cursor: pointer;
+}
+
+.chart__col--selected {
+  background: #eef1f8;
+  color: var(--color-text);
+}
+
+.chart__track {
+  position: relative;
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+  height: 170px;
+  border-bottom: 1px solid #9aa3b8;
+}
+
+.chart__bar {
+  display: flex;
+  justify-content: center;
+  width: min(70%, 22px);
+  min-height: 3px;
+  border-radius: 4px 4px 0 0;
+  background: var(--redo-blue);
+  color: var(--redo-white);
+}
+
+.chart__bar--exceeded {
+  background: var(--color-success);
+}
+
+.chart__bar .icon {
+  margin-top: 2px;
+}
+
+.chart__target {
+  position: absolute;
+  left: 8%;
+  right: 8%;
+  border-top: 2px dashed var(--redo-ink);
+  pointer-events: none;
+}
+
+.chart__day {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  padding-bottom: 2px;
+  font-size: 11px;
+  line-height: 1.2;
+}
+
+.chart__legend {
   display: flex;
   flex-wrap: wrap;
-  gap: 2px 10px;
-  font-size: 14.5px;
-}
-
-.stat__values small {
-  flex-basis: 100%;
+  gap: 4px 14px;
+  margin: 10px 0 0;
+  padding: 0;
+  list-style: none;
   color: var(--color-text-muted);
   font-size: 13px;
 }
 
-.stat__bar {
-  grid-area: bar;
-  height: 8px;
-  border-radius: 4px;
-  background: #edf0f7;
-  overflow: hidden;
+.chart__legend li {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
 }
 
-.stat__bar span {
-  display: block;
-  height: 100%;
-  border-radius: 4px;
+.chart__swatch {
+  display: inline-block;
+  width: 12px;
+  height: 12px;
+  border-radius: 3px;
   background: var(--redo-blue);
 }
 
-.stat--empty {
-  color: var(--color-text-muted);
+.chart__swatch--exceeded {
+  background: var(--color-success);
 }
 
-.stat--empty .stat__values strong {
-  font-weight: 400;
+.chart__swatch--target {
+  height: 0;
+  border-top: 2px dashed var(--redo-ink);
+  border-radius: 0;
+  background: none;
+}
+
+.chart__detail {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  margin: 12px 0 0;
+  padding: 10px 12px;
+  border-radius: var(--radius-m);
+  background: #eef1f8;
+  font-size: 14.5px;
+}
+
+.chart__praise {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  color: #13632a;
+  font-weight: 700;
 }
 
 /* ---------- Leere Zustände ---------- */
@@ -1529,4 +1636,88 @@ select:focus-visible {
 
 .sync-status .icon {
   flex: none;
+}
+
+/* Heute bereits erledigt: bleibt abgehakt und ausgegraut stehen */
+.task--completed {
+  background: #f3f5fa;
+  box-shadow: none;
+  color: var(--color-text-muted);
+}
+
+.task--completed .task__name {
+  text-decoration: line-through;
+  text-decoration-thickness: 1.5px;
+}
+
+.done-check {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: none;
+  width: 48px;
+  height: 48px;
+  border: 2.5px solid #9aa3b8;
+  border-radius: 50%;
+  background: #dfe3ec;
+  color: var(--color-text-muted);
+}
+
+.chip--done {
+  background: #dfe3ec;
+  color: var(--color-text-muted);
+  font-weight: 600;
+}
+
+/* Aufgabenliste: Gruppen je Bereich */
+.area-group .section__header h2 {
+  font-size: 17px;
+}
+
+/* Arbeitspaket-Fenster: Aufgaben direkt hinzufügen */
+.package-form__members {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 12px;
+  border-radius: var(--radius-m);
+  background: #eef1f8;
+}
+
+.package-form__members .section__header {
+  margin-bottom: 0;
+}
+
+.package-form__members h3 {
+  flex: 1;
+  margin: 0;
+  font-size: 16px;
+}
+
+.package-form__list {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.package-form__list li {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 10px;
+  border-radius: var(--radius-s);
+  background: var(--color-surface);
+}
+
+.package-form__name {
+  flex: 1;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.package-form__add {
+  align-self: flex-start;
 }

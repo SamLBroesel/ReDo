@@ -156,7 +156,12 @@ function PackageCard({
               {workPackage.done ? 'Abgeschlossen' : nextLabelFor(workPackage.dueDate, today)}
             </span>
           </span>
-          <span class="task__recurrence">{recurrenceLabel(workPackage.recurrence)}</span>
+          <span class="task__recurrence">
+            {recurrenceLabel(workPackage.recurrence)}
+            {workPackage.recurrence.kind === 'once' &&
+              !workPackage.countsTowardBudget &&
+              ' · außerhalb des Zeitbudgets'}
+          </span>
         </div>
         <ItemActions name={workPackage.name} onEdit={onEdit} onDelete={onDelete} />
       </div>
@@ -329,7 +334,8 @@ export function TasksView({ state, creating }: { state: AppState; creating: bool
   const [editing, setEditing] = useState<Task | null>(null);
   const [addingToPackage, setAddingToPackage] = useState<string | null>(null);
   const [deleting, setDeleting] = useState<Task | null>(null);
-  const [packageForm, setPackageForm] = useState<{ workPackage: WorkPackage | null } | null>(null);
+  /** Offenes Paketfenster: `packageId` null = neues, noch nicht gespeichertes Paket. */
+  const [packageForm, setPackageForm] = useState<{ packageId: string | null } | null>(null);
   const [deletingPackage, setDeletingPackage] = useState<WorkPackage | null>(null);
   const [managingAreas, setManagingAreas] = useState(false);
   const formOpen = creating || editing !== null || addingToPackage !== null;
@@ -349,16 +355,31 @@ export function TasksView({ state, creating }: { state: AppState; creating: bool
       : filter.kind === 'none'
         ? task.areaId === null
         : task.areaId === filter.areaId;
-  const byDueThenName = <T extends { dueDate: string; name: string }>(a: T, b: T) =>
-    a.dueDate !== b.dueDate ? (a.dueDate < b.dueDate ? -1 : 1) : a.name.localeCompare(b.name, 'de');
+  // Alphabetisch nach Name; bei gleichem Namen die frühere Fälligkeit zuerst.
+  const byName = <T extends { dueDate: string; name: string }>(a: T, b: T) =>
+    a.name.localeCompare(b.name, 'de', { sensitivity: 'base' }) ||
+    (a.dueDate < b.dueDate ? -1 : a.dueDate > b.dueDate ? 1 : 0);
 
   const standalone = data.tasks
     .filter((task) => task.packageId === null && matches(task))
-    .sort(byDueThenName);
+    .sort(byName);
   const open = standalone.filter((task) => !task.done);
   const done = standalone.filter((task) => task.done);
+  // Offene Einzelaufgaben nach Bereich gruppiert: Bereiche alphabetisch, „Ohne Bereich“ zuletzt.
+  const openGroups = [
+    ...sortedAreas.map((area) => ({
+      key: area.id,
+      title: area.name,
+      tasks: open.filter((task) => task.areaId === area.id),
+    })),
+    {
+      key: 'ohne-bereich',
+      title: 'Ohne Bereich',
+      tasks: open.filter((task) => task.areaId === null || !areaNames.has(task.areaId)),
+    },
+  ].filter((group) => group.tasks.length > 0);
 
-  const packageViews = [...data.packages].sort(byDueThenName).flatMap((workPackage) => {
+  const packageViews = [...data.packages].sort(byName).flatMap((workPackage) => {
     const allMembers = packageMembers(data.tasks, workPackage.id);
     const members = allMembers.filter(matches);
     if (filter.kind !== 'all' && members.length === 0) return [];
@@ -387,7 +408,7 @@ export function TasksView({ state, creating }: { state: AppState; creating: bool
       areaName={areaName}
       onAddTask={view.workPackage.done ? undefined : () => setAddingToPackage(view.workPackage.id)}
       onEdit={
-        view.workPackage.done ? undefined : () => setPackageForm({ workPackage: view.workPackage })
+        view.workPackage.done ? undefined : () => setPackageForm({ packageId: view.workPackage.id })
       }
       onDelete={() => setDeletingPackage(view.workPackage)}
       onEditTask={setEditing}
@@ -409,7 +430,7 @@ export function TasksView({ state, creating }: { state: AppState; creating: bool
           <button
             type="button"
             class="button button--secondary"
-            onClick={() => setPackageForm({ workPackage: null })}
+            onClick={() => setPackageForm({ packageId: null })}
           >
             <Icon name="plus" /> Arbeitspaket
           </button>
@@ -468,28 +489,26 @@ export function TasksView({ state, creating }: { state: AppState; creating: bool
               <ul class="task-list">{openPackages.map(renderPackage)}</ul>
             </section>
           )}
-          {open.length > 0 && (
-            <section class="section">
-              {openPackages.length > 0 && (
-                <header class="section__header">
-                  <h2>Einzelne Aufgaben</h2>
-                  <span class="section__sum">{open.length}</span>
-                </header>
-              )}
+          {openGroups.map((group) => (
+            <section key={group.key} class="section area-group">
+              <header class="section__header">
+                <h2>{group.title}</h2>
+                <span class="section__sum">{group.tasks.length}</span>
+              </header>
               <ul class="task-list">
-                {open.map((task) => (
+                {group.tasks.map((task) => (
                   <TaskCard
                     key={task.id}
                     task={task}
                     today={today}
-                    areaName={areaName(task)}
+                    areaName={null}
                     onEdit={() => setEditing(task)}
                     onDelete={() => setDeleting(task)}
                   />
                 ))}
               </ul>
             </section>
-          )}
+          ))}
           {done.length + donePackages.length > 0 && (
             <details class="section further">
               <summary class="section__header further__summary">
@@ -529,10 +548,19 @@ export function TasksView({ state, creating }: { state: AppState; creating: bool
       )}
       {packageForm && (
         <PackageForm
-          workPackage={packageForm.workPackage}
+          key="package-form"
+          workPackage={
+            packageForm.packageId === null
+              ? null
+              : (data.packages.find((candidate) => candidate.id === packageForm.packageId) ?? null)
+          }
+          members={
+            packageForm.packageId === null ? [] : packageMembers(data.tasks, packageForm.packageId)
+          }
           today={today}
           onClose={() => setPackageForm(null)}
-          onCreated={(packageId) => setAddingToPackage(packageId)}
+          onCreated={(packageId) => setPackageForm({ packageId })}
+          onAddTask={(packageId) => setAddingToPackage(packageId)}
         />
       )}
       {managingAreas && (

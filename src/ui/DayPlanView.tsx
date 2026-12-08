@@ -1,7 +1,7 @@
 import { useMemo, useState } from 'preact/hooks';
 import { actions } from '../app/store';
 import { unitId, type DayPlan, type PlannedItem } from '../domain/planner';
-import type { Area, Importance, IsoDate, Task } from '../domain/types';
+import type { Area, Completion, Importance, IsoDate, Task } from '../domain/types';
 import { Icon } from './components';
 import {
   IMPORTANCE_LABEL,
@@ -225,6 +225,33 @@ function PackageItem({ item, day, isToday, areaName, reorder, pullable }: ItemPr
   );
 }
 
+/** Heute bereits tatsächlich erledigte Aufgabe – bleibt abgehakt und ausgegraut stehen. */
+export interface DoneEntry {
+  completion: Completion;
+  areaName: string | null;
+  packageName: string | null;
+}
+
+function DoneItem({ entry }: { entry: DoneEntry }) {
+  const { completion, areaName, packageName } = entry;
+  return (
+    <li class="task task--completed">
+      <span class="done-check" role="img" aria-label="erledigt">
+        <Icon name="check" size={24} />
+      </span>
+      <div class="task__body">
+        <span class="task__name">{completion.taskName}</span>
+        <span class="task__meta">
+          <span class="chip chip--time">{minutesLabel(completion.minutes)}</span>
+          {packageName && <span class="chip">{packageName}</span>}
+          {areaName && <span class="chip">{areaName}</span>}
+          <span class="chip chip--done">erledigt</span>
+        </span>
+      </div>
+    </li>
+  );
+}
+
 function Item(props: ItemProps) {
   return props.item.kind === 'task' ? <TaskItem {...props} /> : <PackageItem {...props} />;
 }
@@ -238,6 +265,8 @@ interface DayPlanViewProps {
   areas: readonly Area[];
   /** Persönliche Reihenfolge im budgetierten Plan erlauben (nur Heute). */
   allowReorder?: boolean;
+  /** Heute tatsächlich erledigte Aufgaben (nur Heute) – stehen unter den offenen. */
+  doneToday?: readonly DoneEntry[];
 }
 
 /**
@@ -245,7 +274,13 @@ interface DayPlanViewProps {
  * Aufgaben und Pakete, zusätzliche einmalige Einheiten und aufklappbare
  * „Weitere fällige Aufgaben“.
  */
-export function DayPlanView({ plan, today, areas, allowReorder }: DayPlanViewProps) {
+export function DayPlanView({
+  plan,
+  today,
+  areas,
+  allowReorder,
+  doneToday = [],
+}: DayPlanViewProps) {
   const isToday = plan.day === today;
   const areaNames = useMemo(() => new Map(areas.map((area) => [area.id, area.name])), [areas]);
   const areaName = (task: Task) => (task.areaId ? (areaNames.get(task.areaId) ?? null) : null);
@@ -272,6 +307,13 @@ export function DayPlanView({ plan, today, areas, allowReorder }: DayPlanViewPro
   const { budget } = plan;
   const nothingDue =
     plan.budgeted.length === 0 && plan.oneTime.length === 0 && plan.furtherDue.length === 0;
+  const doneBudgeted = isToday
+    ? doneToday.filter((entry) => entry.completion.countsTowardBudget)
+    : [];
+  const doneExtra = isToday
+    ? doneToday.filter((entry) => !entry.completion.countsTowardBudget)
+    : [];
+  const anyDone = doneBudgeted.length + doneExtra.length > 0;
 
   return (
     <div class="day-plan">
@@ -297,8 +339,9 @@ export function DayPlanView({ plan, today, areas, allowReorder }: DayPlanViewPro
           </div>
         </dl>
         {budget.overrun > 0 && (
-          <p class="budget-tile__overrun" role="status">
-            <Icon name="warn" size={18} /> {minutesLabel(budget.overrun)} über dem Tagesbudget
+          <p class="budget-tile__praise" role="status">
+            <Icon name="check" size={18} /> Stark! {minutesLabel(budget.overrun)} mehr geschafft als
+            geplant.
           </p>
         )}
       </section>
@@ -310,7 +353,7 @@ export function DayPlanView({ plan, today, areas, allowReorder }: DayPlanViewPro
         </p>
       )}
 
-      {nothingDue && (
+      {nothingDue && !anyDone && (
         <p class="day-plan__empty">
           {isToday
             ? 'Für heute ist nichts fällig. Gut gemacht!'
@@ -318,7 +361,7 @@ export function DayPlanView({ plan, today, areas, allowReorder }: DayPlanViewPro
         </p>
       )}
 
-      {!nothingDue && (
+      {(!nothingDue || doneBudgeted.length > 0) && (
         <section class="section">
           <header class="section__header">
             <h2>Im Zeitbudget</h2>
@@ -334,13 +377,16 @@ export function DayPlanView({ plan, today, areas, allowReorder }: DayPlanViewPro
               </button>
             )}
           </header>
-          {plan.budgeted.length === 0 ? (
+          {plan.budgeted.length === 0 && (
             <p class="section__empty">
-              {budget.available === 0
-                ? 'Kein freies Zeitbudget mehr.'
-                : 'Keine fällige Aufgabe passt in das freie Zeitbudget.'}
+              {plan.furtherDue.length === 0 && doneBudgeted.length > 0
+                ? 'Alles im Zeitbudget erledigt. Gut gemacht!'
+                : budget.available === 0
+                  ? 'Kein freies Zeitbudget mehr.'
+                  : 'Keine fällige Aufgabe passt in das freie Zeitbudget.'}
             </p>
-          ) : (
+          )}
+          {plan.budgeted.length + doneBudgeted.length > 0 && (
             <ul class="task-list">
               {budgeted.map((item, index) => (
                 <Item
@@ -361,12 +407,15 @@ export function DayPlanView({ plan, today, areas, allowReorder }: DayPlanViewPro
                   }
                 />
               ))}
+              {doneBudgeted.map((entry) => (
+                <DoneItem key={entry.completion.id} entry={entry} />
+              ))}
             </ul>
           )}
         </section>
       )}
 
-      {plan.oneTime.length > 0 && (
+      {plan.oneTime.length + doneExtra.length > 0 && (
         <section class="section">
           <header class="section__header">
             <h2>Einmalige Aufgaben – zusätzlich</h2>
@@ -382,6 +431,9 @@ export function DayPlanView({ plan, today, areas, allowReorder }: DayPlanViewPro
                 isToday={isToday}
                 areaName={areaName}
               />
+            ))}
+            {doneExtra.map((entry) => (
+              <DoneItem key={entry.completion.id} entry={entry} />
             ))}
           </ul>
         </section>

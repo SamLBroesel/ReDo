@@ -173,7 +173,13 @@ describe('Abgleich: fachliche Reparaturen', () => {
     const ctx = testContext('p');
     const created = createPackage(
       makeData(),
-      { name: 'Fenster', importance: 'normal', recurrence: { kind: 'once' }, dueDate: TUESDAY },
+      {
+        name: 'Fenster',
+        importance: 'normal',
+        recurrence: { kind: 'once' },
+        dueDate: TUESDAY,
+        countsTowardBudget: false,
+      },
       ctx,
     );
     const pkg = created.package;
@@ -194,6 +200,7 @@ describe('Abgleich: fachliche Reparaturen', () => {
         importance: 'normal',
         recurrence: { kind: 'interval', every: 4, unit: 'week' },
         dueDate: TUESDAY,
+        countsTowardBudget: true,
       },
       ctx,
     );

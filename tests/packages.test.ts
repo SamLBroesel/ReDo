@@ -45,6 +45,8 @@ function makePackage(overrides: Partial<WorkPackage> = {}): WorkPackage {
     recurrence: { kind: 'interval', every: 7, unit: 'day' },
     dueDate: TUESDAY,
     done: false,
+    // Bisheriges Verhalten als Ausgangspunkt: einmalige Pakete ohne Budget.
+    countsTowardBudget: overrides.recurrence?.kind !== 'once',
     createdAt: '2026-12-01T00:00:00.000Z',
     updatedAt: '2026-12-01T00:00:00.000Z',
     ...overrides,
@@ -273,7 +275,13 @@ describe('Arbeitspakete verwalten', () => {
     let data = makeData();
     const created = createPackage(
       data,
-      { name: ' Fenster ', importance: 'important', recurrence: { kind: 'once' }, dueDate: FRIDAY },
+      {
+        name: ' Fenster ',
+        importance: 'important',
+        recurrence: { kind: 'once' },
+        dueDate: FRIDAY,
+        countsTowardBudget: false,
+      },
       ctx,
     );
     data = created.data;
@@ -444,7 +452,13 @@ describe('Arbeitspakete speichern und sichern', () => {
     const ctx = testContext();
     const op: OperationResult = createPackage(
       loaded,
-      { name: 'Neu', importance: 'normal', recurrence: { kind: 'once' }, dueDate: TUESDAY },
+      {
+        name: 'Neu',
+        importance: 'normal',
+        recurrence: { kind: 'once' },
+        dueDate: TUESDAY,
+        countsTowardBudget: false,
+      },
       ctx,
     );
     await repo.apply(op.changes);
