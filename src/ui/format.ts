@@ -8,6 +8,23 @@ export function minutesLabel(minutes: number): string {
   return rest === 0 ? `${hours} Std.` : `${hours} Std. ${rest} Min.`;
 }
 
+/**
+ * Ausgeschriebene Dauer, z. B. „2 Stunden und 30 Minuten“ oder
+ * „1 Tag, 2 Stunden und 5 Minuten“. Ein Tag zählt hier als 24 Stunden.
+ */
+export function durationText(minutes: number): string {
+  const total = Math.max(0, Math.round(minutes));
+  const days = Math.floor(total / 1440);
+  const hours = Math.floor((total % 1440) / 60);
+  const mins = total % 60;
+  const parts: string[] = [];
+  if (days > 0) parts.push(days === 1 ? '1 Tag' : `${days} Tage`);
+  if (hours > 0) parts.push(hours === 1 ? '1 Stunde' : `${hours} Stunden`);
+  if (mins > 0 || parts.length === 0) parts.push(mins === 1 ? '1 Minute' : `${mins} Minuten`);
+  if (parts.length === 1) return parts[0] as string;
+  return `${parts.slice(0, -1).join(', ')} und ${parts[parts.length - 1]}`;
+}
+
 export const IMPORTANCE_LABEL: Record<Importance, string> = {
   normal: 'normal',
   important: 'wichtig',
