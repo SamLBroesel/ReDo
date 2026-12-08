@@ -1,8 +1,11 @@
-# Bereitstellung auf GitHub Pages – nur manuell auslösbar (Actions → „Deploy GitHub Pages“ → Run workflow).
+# Bereitstellung auf GitHub Pages – automatisch bei jedem Push auf main,
+# zusätzlich manuell auslösbar (Actions → „Deploy GitHub Pages“ → Run workflow).
 # Voraussetzung: Repository-Einstellungen → Pages → Source: „GitHub Actions“.
 name: Deploy GitHub Pages
 
 on:
+  push:
+    branches: [main]
   workflow_dispatch:
 
 permissions:

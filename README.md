@@ -48,7 +48,7 @@ Die Fachlogik bekommt den betrachteten Tag immer explizit übergeben (`today`, `
 
 Die App nutzt relative Pfade (`base: './'`) und Hash-Routing; sie funktioniert unter `https://<nutzer>.github.io/ReDo/` ohne Anpassung.
 
-Vorbereitet ist der Workflow [`.github/workflows/deploy-pages.yml`](.github/workflows/deploy-pages.yml). Er läuft **nur bei manuellem Start** (Actions → „Deploy GitHub Pages“ → Run workflow) und erfordert in den Repository-Einstellungen unter Pages die Quelle „GitHub Actions“. Bisher wurde nichts veröffentlicht oder gepusht.
+Der Workflow [`.github/workflows/deploy-pages.yml`](.github/workflows/deploy-pages.yml) baut und prüft die App (Typprüfung, Lint, Tests) und veröffentlicht sie **automatisch bei jedem Push auf `main`**. Zusätzlich lässt er sich manuell starten (Actions → „Deploy GitHub Pages“ → Run workflow). Voraussetzung: In den Repository-Einstellungen unter Pages ist die Quelle „GitHub Actions“ gewählt. Schlägt ein Test fehl, wird nichts veröffentlicht.
 
 Alternativ kann der Inhalt von `dist/` nach `npm run build` auf einen beliebigen statischen HTTPS-Host kopiert werden. Service Worker funktionieren nur über HTTPS oder `localhost`.
 
