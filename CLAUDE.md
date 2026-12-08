@@ -120,6 +120,7 @@ Zusätzlich vorhandene Repository-Anweisungen und bestehende Projektkonventionen
 6. Produktionsbuild und Offline-Neustart prüfen. Android-Verhalten soweit möglich testen; nicht ausgeführte Geräteprüfungen ausdrücklich nennen.
 7. Bedienung und Start-, Build- und Testbefehle dokumentieren. Platzhalter oder bekannte Einschränkungen offen nennen.
 8. Keine Veröffentlichung und kein Push ohne separaten Auftrag. Die GitHub-Pages-Bereitstellung vorbereiten und dokumentieren; eine vorhandene Veröffentlichung nicht unbeauftragt auslösen.
+   Ausnahme GitHub-Issues (`.github/workflows/claude.yml`): Ein Ticket mit Label `claude` oder `@claude` ist der Auftrag, die Änderung auf einem eigenen Branch zu committen, zu pushen und einen Pull Request zu öffnen. Niemals direkt auf `main` pushen und nicht selbst mergen – das Mergen (und damit die Veröffentlichung) entscheidet der Nutzer.
 
 ## Fertig bedeutet
 
