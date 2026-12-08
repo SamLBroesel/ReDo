@@ -21,7 +21,7 @@
   --color-warning-bg: #fff1dc;
   --color-warning-text: #7a3d00;
   --color-danger: #b4232a;
-  /* Erfolg (Statistik: über Sollzeit) – kräftiges Grün, ausreichend Kontrast zu Weiß */
+  /* Erfolg (Statistik: Sollzeit erreicht) – kräftiges Grün, ausreichend Kontrast zu Weiß */
   --color-success: #1e8e3e;
 
   --radius-s: 8px;
@@ -1230,7 +1230,7 @@ select:focus-visible {
   color: var(--redo-white);
 }
 
-.chart__bar--exceeded {
+.chart__bar--reached {
   background: var(--color-success);
 }
 
@@ -1280,7 +1280,7 @@ select:focus-visible {
   background: var(--redo-blue);
 }
 
-.chart__swatch--exceeded {
+.chart__swatch--reached {
   background: var(--color-success);
 }
 

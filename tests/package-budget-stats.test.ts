@@ -149,7 +149,7 @@ describe('Einmalige Arbeitspakete im Zeitbudget', () => {
 });
 
 describe('Statistik-Diagramm', () => {
-  it('liefert 14 Tage mit Gesamtzeit, Sollzeit und Überschreitung', () => {
+  it('liefert 14 Tage mit Gesamtzeit, Sollzeit und Erreichen', () => {
     let data = makeData({
       tasks: [
         makeTask({ id: 'w', durationMinutes: 50 }),
@@ -165,18 +165,23 @@ describe('Statistik-Diagramm', () => {
     const today = days[13]!;
     // Gesamtzeit inklusive einmaliger Aufgabe ohne Budget: 50 + 30 > 60.
     expect(today).toMatchObject({ day: TUESDAY, count: 2, minutes: 80, target: 60 });
-    expect(today.exceeded).toBe(true);
-    expect(days[12]).toMatchObject({ minutes: 0, exceeded: false });
+    expect(today.reached).toBe(true);
+    expect(days[12]).toMatchObject({ minutes: 0, reached: false });
   });
 
-  it('genau die Sollzeit ist keine Überschreitung; Tagesausnahme gilt als Sollzeit', () => {
+  it('genau die Sollzeit gilt als erreicht; darunter nicht; Tagesausnahme gilt als Sollzeit', () => {
     let data = makeData({ tasks: [makeTask({ id: 'w', durationMinutes: 60 })] });
     data = completeTask(data, 'w', TUESDAY, testContext('c')).data;
-    expect(chartDays(data.completions, data.budget, TUESDAY, 1)[0]!.exceeded).toBe(false);
-    data = setBudgetException(data, TUESDAY, 45).data;
+    expect(chartDays(data.completions, data.budget, TUESDAY, 1)[0]!.reached).toBe(true);
+    data = setBudgetException(data, TUESDAY, 75).data;
     expect(chartDays(data.completions, data.budget, TUESDAY, 1)[0]).toMatchObject({
-      target: 45,
-      exceeded: true,
+      target: 75,
+      reached: false,
     });
+  });
+
+  it('ohne Erledigung ist auch Sollzeit 0 nicht erreicht', () => {
+    const data = setBudgetException(makeData(), TUESDAY, 0).data;
+    expect(chartDays(data.completions, data.budget, TUESDAY, 1)[0]!.reached).toBe(false);
   });
 });

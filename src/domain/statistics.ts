@@ -46,8 +46,8 @@ export interface ChartDay {
   minutes: number;
   /** Sollzeit: Tagesbudget nach heutigem Wochenprofil bzw. Tagesausnahme. */
   target: number;
-  /** Gesamtzeit liegt über der Sollzeit. */
-  exceeded: boolean;
+  /** Sollzeit erreicht oder überschritten (mindestens eine Erledigung vorausgesetzt). */
+  reached: boolean;
 }
 
 /**
@@ -65,6 +65,12 @@ export function chartDays(
     const stat = byDay.get(day);
     const minutes = stat?.minutes ?? 0;
     const target = budgetForDay(budget, day);
-    return { day, count: stat?.count ?? 0, minutes, target, exceeded: minutes > target };
+    return {
+      day,
+      count: stat?.count ?? 0,
+      minutes,
+      target,
+      reached: minutes > 0 && minutes >= target,
+    };
   });
 }

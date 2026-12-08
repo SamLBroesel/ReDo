@@ -82,7 +82,7 @@ Zusätzlich vorhandene Repository-Anweisungen und bestehende Projektkonventionen
 
 - Geschätzte Minuten beim tatsächlichen Abhaken festhalten. Spätere Änderungen der Dauer verändern alte Erledigungen und deren Budgetbeiträge nicht.
 - Rückgängig nur direkt nach dem Abhaken; keine spätere Rücknahme über den Verlauf erforderlich. Fälligkeit, Überfälligkeitsbonus, Budget und Statistik gemeinsam korrigieren.
-- Bonusstatistik: erledigte Aufgaben und geschätzte Minuten pro Tag, inklusive einmaliger Aufgaben, als Balkendiagramm (X Tage, Y Gesamtzeit, Balken über der Sollzeit grün, F45). Kein Timer erforderlich.
+- Bonusstatistik: erledigte Aufgaben und geschätzte Minuten pro Tag, inklusive einmaliger Aufgaben, als Balkendiagramm (X Tage, Y Gesamtzeit, Balken ab Erreichen der Sollzeit grün, F45). Kein Timer erforderlich.
 - Heute erledigte Aufgaben bleiben in „Heute“ abgehakt und ausgegraut unter den offenen stehen (F43). Aufgabenliste nach Bereich gruppiert und sortiert (F42).
 - Tatsächlicher Erledigungstag ist maßgeblich, nicht ursprünglicher Plan- oder Fälligkeitstag.
 

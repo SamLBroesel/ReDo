@@ -18,7 +18,7 @@ function barLabel(stat: ChartDay, today: string): string {
   return (
     `${dayTitle(stat.day, today)}: ${minutesLabel(stat.minutes)} erledigt, ` +
     `Sollzeit ${minutesLabel(stat.target)}` +
-    (stat.exceeded ? ', Sollzeit überschritten' : '')
+    (stat.reached ? ', Sollzeit erreicht' : '')
   );
 }
 
@@ -31,7 +31,7 @@ function niceMax(value: number): number {
 
 /**
  * Balkendiagramm der letzten 14 Tage: X-Achse Tage, Y-Achse Gesamtzeit.
- * Balken über der Sollzeit (Tagesbudget) sind grün und tragen zusätzlich ein Häkchen.
+ * Balken, die die Sollzeit (Tagesbudget) erreichen oder überschreiten, sind grün und tragen zusätzlich ein Häkchen.
  */
 function StatsChart({ days, today }: { days: ChartDay[]; today: string }) {
   const [selected, setSelected] = useState(today);
@@ -62,10 +62,10 @@ function StatsChart({ days, today }: { days: ChartDay[]; today: string }) {
               <span class="chart__track" aria-hidden="true">
                 {stat.minutes > 0 && (
                   <span
-                    class={`chart__bar${stat.exceeded ? ' chart__bar--exceeded' : ''}`}
+                    class={`chart__bar${stat.reached ? ' chart__bar--reached' : ''}`}
                     style={{ height: percent(stat.minutes) }}
                   >
-                    {stat.exceeded && <Icon name="check" size={12} />}
+                    {stat.reached && <Icon name="check" size={12} />}
                   </span>
                 )}
                 {stat.target > 0 && (
@@ -86,7 +86,7 @@ function StatsChart({ days, today }: { days: ChartDay[]; today: string }) {
           <span class="chart__swatch" /> unter Sollzeit
         </li>
         <li>
-          <span class="chart__swatch chart__swatch--exceeded" /> über Sollzeit
+          <span class="chart__swatch chart__swatch--reached" /> Sollzeit erreicht
         </li>
         <li>
           <span class="chart__swatch chart__swatch--target" /> Sollzeit
@@ -94,15 +94,15 @@ function StatsChart({ days, today }: { days: ChartDay[]; today: string }) {
       </ul>
 
       {current && (
-        <p class={`chart__detail${current.exceeded ? ' chart__detail--exceeded' : ''}`}>
+        <p class={`chart__detail${current.reached ? ' chart__detail--reached' : ''}`}>
           <strong>{dayTitle(current.day, today)}</strong>
           <span>
             {countLabel(current.count, 'Aufgabe', 'Aufgaben')} · {minutesLabel(current.minutes)} ·
             Sollzeit {minutesLabel(current.target)}
           </span>
-          {current.exceeded && (
+          {current.reached && (
             <span class="chart__praise">
-              <Icon name="check" size={16} /> Sollzeit überschritten – stark!
+              <Icon name="check" size={16} /> Sollzeit geschafft – stark!
             </span>
           )}
         </p>

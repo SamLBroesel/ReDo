@@ -365,28 +365,55 @@ export function TasksView({ state, creating }: { state: AppState; creating: bool
     .sort(byName);
   const open = standalone.filter((task) => !task.done);
   const done = standalone.filter((task) => task.done);
-  // Offene Einzelaufgaben nach Bereich gruppiert: Bereiche alphabetisch, „Ohne Bereich“ zuletzt.
-  const openGroups = [
-    ...sortedAreas.map((area) => ({
-      key: area.id,
-      title: area.name,
-      tasks: open.filter((task) => task.areaId === area.id),
-    })),
-    {
-      key: 'ohne-bereich',
-      title: 'Ohne Bereich',
-      tasks: open.filter((task) => task.areaId === null || !areaNames.has(task.areaId)),
-    },
-  ].filter((group) => group.tasks.length > 0);
-
-  const packageViews = [...data.packages].sort(byName).flatMap((workPackage) => {
+  const packageViews = data.packages.flatMap((workPackage) => {
     const allMembers = packageMembers(data.tasks, workPackage.id);
     const members = allMembers.filter(matches);
     if (filter.kind !== 'all' && members.length === 0) return [];
-    return [{ workPackage, allMembers, members }];
+    // Bereich des Pakets: gemeinsamer Bereich aller Aufgaben, sonst „Ohne Bereich“.
+    const areaIds = new Set(allMembers.map((task) => task.areaId));
+    const [onlyArea] = [...areaIds];
+    const areaId = areaIds.size === 1 && onlyArea && areaNames.has(onlyArea) ? onlyArea : null;
+    return [{ workPackage, allMembers, members, areaId }];
   });
   const openPackages = packageViews.filter((view) => !view.workPackage.done);
   const donePackages = packageViews.filter((view) => view.workPackage.done);
+
+  // Aufgaben und Pakete gemeinsam alphabetisch einreihen.
+  type Entry =
+    | { kind: 'task'; task: Task; name: string; dueDate: string; areaId: string | null }
+    | {
+        kind: 'package';
+        view: (typeof packageViews)[number];
+        name: string;
+        dueDate: string;
+        areaId: string | null;
+      };
+  const taskEntry = (task: Task): Entry => ({
+    kind: 'task',
+    task,
+    name: task.name,
+    dueDate: task.dueDate,
+    areaId: task.areaId !== null && areaNames.has(task.areaId) ? task.areaId : null,
+  });
+  const packageEntry = (view: (typeof packageViews)[number]): Entry => ({
+    kind: 'package',
+    view,
+    name: view.workPackage.name,
+    dueDate: view.workPackage.dueDate,
+    areaId: view.areaId,
+  });
+  const openEntries = [...open.map(taskEntry), ...openPackages.map(packageEntry)].sort(byName);
+  const doneEntries = [...done.map(taskEntry), ...donePackages.map(packageEntry)].sort(byName);
+  // Nach Bereich gruppiert: Bereiche alphabetisch, „Ohne Bereich“ zuletzt.
+  const openGroups = [
+    ...sortedAreas.map((area) => ({ key: area.id, title: area.name, areaId: area.id })),
+    { key: 'ohne-bereich', title: 'Ohne Bereich', areaId: null },
+  ]
+    .map((group) => ({
+      ...group,
+      entries: openEntries.filter((entry) => entry.areaId === group.areaId),
+    }))
+    .filter((group) => group.entries.length > 0);
   const openPackageList = data.packages.filter((workPackage) => !workPackage.done);
 
   const closeForm = () => {
@@ -480,54 +507,52 @@ export function TasksView({ state, creating }: { state: AppState; creating: bool
         <p class="section__empty">In dieser Auswahl gibt es keine Aufgaben.</p>
       ) : (
         <>
-          {openPackages.length > 0 && (
-            <section class="section">
-              <header class="section__header">
-                <h2>Arbeitspakete</h2>
-                <span class="section__sum">{openPackages.length}</span>
-              </header>
-              <ul class="task-list">{openPackages.map(renderPackage)}</ul>
-            </section>
-          )}
           {openGroups.map((group) => (
             <section key={group.key} class="section area-group">
               <header class="section__header">
                 <h2>{group.title}</h2>
-                <span class="section__sum">{group.tasks.length}</span>
+                <span class="section__sum">{group.entries.length}</span>
               </header>
               <ul class="task-list">
-                {group.tasks.map((task) => (
-                  <TaskCard
-                    key={task.id}
-                    task={task}
-                    today={today}
-                    areaName={null}
-                    onEdit={() => setEditing(task)}
-                    onDelete={() => setDeleting(task)}
-                  />
-                ))}
+                {group.entries.map((entry) =>
+                  entry.kind === 'package' ? (
+                    renderPackage(entry.view)
+                  ) : (
+                    <TaskCard
+                      key={entry.task.id}
+                      task={entry.task}
+                      today={today}
+                      areaName={null}
+                      onEdit={() => setEditing(entry.task)}
+                      onDelete={() => setDeleting(entry.task)}
+                    />
+                  ),
+                )}
               </ul>
             </section>
           ))}
-          {done.length + donePackages.length > 0 && (
+          {doneEntries.length > 0 && (
             <details class="section further">
               <summary class="section__header further__summary">
                 <Icon name="chevron" size={18} />
                 <h2>Erledigte einmalige Aufgaben</h2>
-                <span class="section__sum">{done.length + donePackages.length}</span>
+                <span class="section__sum">{doneEntries.length}</span>
               </summary>
               <ul class="task-list">
-                {donePackages.map(renderPackage)}
-                {done.map((task) => (
-                  <TaskCard
-                    key={task.id}
-                    task={task}
-                    today={today}
-                    areaName={areaName(task)}
-                    skipped={skippedTaskIds.has(task.id)}
-                    onDelete={() => setDeleting(task)}
-                  />
-                ))}
+                {doneEntries.map((entry) =>
+                  entry.kind === 'package' ? (
+                    renderPackage(entry.view)
+                  ) : (
+                    <TaskCard
+                      key={entry.task.id}
+                      task={entry.task}
+                      today={today}
+                      areaName={areaName(entry.task)}
+                      skipped={skippedTaskIds.has(entry.task.id)}
+                      onDelete={() => setDeleting(entry.task)}
+                    />
+                  ),
+                )}
               </ul>
             </details>
           )}
