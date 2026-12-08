@@ -1,6 +1,6 @@
 import { useMemo, useState } from 'preact/hooks';
 import { actions } from '../app/store';
-import type { DayPlan, PlannedItem } from '../domain/planner';
+import { unitId, type DayPlan, type PlannedItem } from '../domain/planner';
 import type { Area, Importance, IsoDate, Task } from '../domain/types';
 import { Icon } from './components';
 import { IMPORTANCE_LABEL, countLabel, dueLabel, minutesLabel, recurrenceLabel } from './format';
@@ -79,6 +79,34 @@ function SkipButton({ task }: { task: Task }) {
   );
 }
 
+/** Vorziehen bzw. Zurücklegen einer Einheit für heute. */
+function PullButton({ item, label }: { item: PlannedItem; label: string }) {
+  const [busy, setBusy] = useState(false);
+  const pulled = item.pulled === true;
+  const text = pulled ? `„${label}“ nicht mehr vorziehen` : `„${label}“ heute vorziehen`;
+  return (
+    <button
+      type="button"
+      class={`icon-button${pulled ? '' : ' icon-button--pull'}`}
+      aria-label={text}
+      title={text}
+      disabled={busy}
+      onClick={async () => {
+        setBusy(true);
+        await (pulled ? actions.releasePull(unitId(item)) : actions.pullForward(unitId(item)));
+        setBusy(false);
+      }}
+    >
+      <Icon name={pulled ? 'down' : 'up'} />
+    </button>
+  );
+}
+
+function PulledChip({ item }: { item: PlannedItem }) {
+  if (!item.pulled) return null;
+  return <span class="chip chip--pulled">vorgezogen</span>;
+}
+
 function ImportanceChip({ importance }: { importance: Importance }) {
   if (importance === 'normal') return null;
   return <span class={`chip chip--${importance}`}>{IMPORTANCE_LABEL[importance]}</span>;
@@ -99,9 +127,11 @@ interface ItemProps {
   isToday: boolean;
   areaName: (task: Task) => string | null;
   reorder?: Reorder;
+  /** Vorziehen bzw. Zurücklegen anbieten (nur Heute). */
+  pullable?: boolean;
 }
 
-function TaskItem({ item, day, isToday, areaName, reorder }: ItemProps) {
+function TaskItem({ item, day, isToday, areaName, reorder, pullable }: ItemProps) {
   if (item.kind !== 'task') return null;
   const { task } = item;
   const area = areaName(task);
@@ -113,6 +143,7 @@ function TaskItem({ item, day, isToday, areaName, reorder }: ItemProps) {
         <span class="task__meta">
           <span class="chip chip--time">{minutesLabel(task.durationMinutes)}</span>
           {area && <span class="chip">{area}</span>}
+          <PulledChip item={item} />
           <ImportanceChip importance={task.importance} />
           <OverdueChip item={item} day={day} />
           {item.iterations > 1 && (
@@ -123,13 +154,20 @@ function TaskItem({ item, day, isToday, areaName, reorder }: ItemProps) {
         </span>
         <span class="task__recurrence">{recurrenceLabel(task.recurrence)}</span>
       </div>
-      {reorder ? <ReorderButtons reorder={reorder} /> : <SkipButton task={task} />}
+      {reorder ? (
+        <ReorderButtons reorder={reorder} />
+      ) : (
+        <div class="task__actions">
+          {pullable && <PullButton item={item} label={task.name} />}
+          <SkipButton task={task} />
+        </div>
+      )}
     </li>
   );
 }
 
 /** Arbeitspaket: gemeinsamer Kopf, darunter die offenen Aufgaben einzeln abhakbar. */
-function PackageItem({ item, day, isToday, areaName, reorder }: ItemProps) {
+function PackageItem({ item, day, isToday, areaName, reorder, pullable }: ItemProps) {
   if (item.kind !== 'package') return null;
   const { package: workPackage, members, totalMembers } = item;
   const doneCount = totalMembers - members.length;
@@ -146,12 +184,17 @@ function PackageItem({ item, day, isToday, areaName, reorder }: ItemProps) {
                 ? `${doneCount} von ${totalMembers} erledigt`
                 : countLabel(totalMembers, 'Aufgabe', 'Aufgaben')}
             </span>
+            <PulledChip item={item} />
             <ImportanceChip importance={workPackage.importance} />
             <OverdueChip item={item} day={day} />
           </span>
           <span class="task__recurrence">{recurrenceLabel(workPackage.recurrence)}</span>
         </div>
-        {reorder && <ReorderButtons reorder={reorder} />}
+        {reorder ? (
+          <ReorderButtons reorder={reorder} />
+        ) : (
+          pullable && <PullButton item={item} label={workPackage.name} />
+        )}
       </div>
       <ul class="package__members">
         {members.map((task) => {
@@ -299,6 +342,7 @@ export function DayPlanView({ plan, today, areas, allowReorder }: DayPlanViewPro
                   day={plan.day}
                   isToday={isToday}
                   areaName={areaName}
+                  pullable={isToday && item.pulled === true}
                   reorder={
                     allowReorder && reordering
                       ? {
@@ -346,6 +390,8 @@ export function DayPlanView({ plan, today, areas, allowReorder }: DayPlanViewPro
           <p class="section__note">
             Passen nicht mehr ins Zeitbudget. Abhaken ist trotzdem möglich – die Minuten zählen dann
             heute.
+            {isToday &&
+              ' Mit dem Pfeil nach oben ziehst du eine Aufgabe vor; sie kommt vor die automatische Auswahl.'}
           </p>
           <ul class="task-list">
             {plan.furtherDue.map((item) => (
@@ -355,6 +401,7 @@ export function DayPlanView({ plan, today, areas, allowReorder }: DayPlanViewPro
                 day={plan.day}
                 isToday={isToday}
                 areaName={areaName}
+                pullable={isToday}
               />
             ))}
           </ul>

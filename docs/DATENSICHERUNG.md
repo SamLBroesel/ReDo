@@ -15,7 +15,7 @@ Eine Sicherungsdatei ist keine automatische Synchronisation. Der spätere Abglei
 - Arbeitspakete mit Name, Fälligkeit, Wiederholung, Wichtigkeit, Abschlussstatus und den Zuordnungen ihrer Aufgaben samt Erledigungsstand der laufenden Runde (Folge aus F30 und F36);
 - den tatsächlichen Erledigungsverlauf als Grundlage von Budget und Statistik, einschließlich der als weggeklickt gekennzeichneten Einträge (F38), die nicht zählen;
 - Wochenbudget und Ausnahmen für einzelne Kalendertage;
-- gespeicherte Einstellungen, darunter der Vorschaumodus;
+- gespeicherte Einstellungen, darunter der Vorschaumodus und die für den jeweiligen Tag vorgezogenen Aufgaben (F40);
 
 **Bestätigte Vereinfachung:** Die erste Version muss persönliche Reihenfolgen nicht speichern; sie gehören deshalb nicht zum erforderlichen Sicherungsumfang. Die bestätigten historischen Dauerwerte der tatsächlichen Erledigungen gehören zum Verlauf und müssen beim Sichern und Wiederherstellen erhalten bleiben.
 

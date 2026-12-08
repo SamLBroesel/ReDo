@@ -138,9 +138,17 @@ export interface BudgetSettings {
   exceptions: Record<IsoDate, number>;
 }
 
+/** Für einen Tag vorgezogene Einheiten (Aufgaben- bzw. Paket-IDs, bei Stapeln ggf. mehrfach). */
+export interface PulledForward {
+  day: IsoDate;
+  ids: string[];
+}
+
 export interface Settings {
   /** Vorschau: Erledigung früherer Tagespläne annehmen (Modus A). Standard: an. */
   assumeCompletion: boolean;
+  /** Heute aus „Weitere fällige Aufgaben“ vorgezogene Einheiten; gilt nur für `day`. */
+  pulledForward: PulledForward | null;
 }
 
 export interface AppData {
@@ -165,6 +173,6 @@ export function createEmptyData(): AppData {
     areas: [],
     completions: [],
     budget: { weekly: [0, 0, 0, 0, 0, 0, 0], exceptions: {} },
-    settings: { assumeCompletion: true },
+    settings: { assumeCompletion: true, pulledForward: null },
   };
 }

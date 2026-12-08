@@ -23,7 +23,7 @@ import {
 export const DB_NAME = 'redo';
 
 /** Version des gespeicherten Datenmodells (auch in Sicherungsdateien). */
-export const DATA_SCHEMA_VERSION = 4;
+export const DATA_SCHEMA_VERSION = 5;
 
 const STORE = {
   tasks: 'tasks',
@@ -57,6 +57,8 @@ const MIGRATIONS: Migration[] = [
   () => undefined,
   // Version 4: Budgetbezug je Aufgabe. Bestehende einmalige Aufgaben behalten
   // ihr bisheriges Verhalten (kein Budget); ergänzt beim Laden.
+  () => undefined,
+  // Version 5: vorgezogene Aufgaben in den Einstellungen (Standardwert beim Laden).
   () => undefined,
 ];
 

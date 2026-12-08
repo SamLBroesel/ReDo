@@ -292,7 +292,22 @@ function readSettings(value: unknown, c: Checker): Settings | null {
   if (!c.check(isObject(value), 'Einstellungen fehlen.') || !isObject(value)) return null;
   if (!c.check(typeof value.assumeCompletion === 'boolean', 'Einstellung zum Vorschaumodus fehlt.'))
     return null;
-  return { assumeCompletion: value.assumeCompletion as boolean };
+  const pulled = value.pulledForward;
+  const pulledOk = c.check(
+    pulled === null ||
+      (isObject(pulled) &&
+        isIsoDate(pulled.day) &&
+        Array.isArray(pulled.ids) &&
+        pulled.ids.every(isNonEmptyString)),
+    'Einstellung „vorgezogene Aufgaben“ ist ungültig.',
+  );
+  if (!pulledOk) return null;
+  return {
+    assumeCompletion: value.assumeCompletion as boolean,
+    pulledForward: isObject(pulled)
+      ? { day: pulled.day as string, ids: [...(pulled.ids as string[])] }
+      : null,
+  };
 }
 
 function checkUniqueIds(items: { id: string }[], label: string, c: Checker): void {
@@ -367,6 +382,10 @@ function migrateBackupData(formatVersion: number, data: unknown): unknown {
           )
         : current.tasks,
     };
+  }
+  if (formatVersion < 5 && isObject(current) && isObject(current.settings)) {
+    // Format 4 → 5: vorgezogene Aufgaben je Tag
+    current = { ...current, settings: { pulledForward: null, ...current.settings } };
   }
   return current;
 }

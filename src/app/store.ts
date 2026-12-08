@@ -15,6 +15,8 @@ import {
   setAssumeCompletion,
   setBudgetException,
   setWeeklyBudget,
+  pullForward,
+  releasePull,
   skipTask,
   undoCompletion,
   updateTask,
@@ -202,6 +204,11 @@ export const actions = {
 
   /** Wegklicken („nicht nötig“): Termin entfällt ohne Budget und Statistik. */
   skipTask: (taskId: string) => finish(taskId, skipTask),
+
+  /** Fällige Einheit aus „Weitere fällige Aufgaben“ für heute vorziehen. */
+  pullForward: (unit: string) => run((data) => pullForward(data, unit, localToday())),
+  /** Vorziehen für heute zurücknehmen. */
+  releasePull: (unit: string) => run((data) => releasePull(data, unit, localToday())),
 
   undo: () => {
     const offer = state.undo;

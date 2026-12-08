@@ -19,7 +19,7 @@ import {
   type Task,
   type WorkPackage,
 } from './types';
-import { packageMembers } from './planner';
+import { packageMembers, pulledIdsFor } from './planner';
 
 /**
  * Fachliche Operationen. Jede Operation ist rein und liefert den neuen
@@ -391,6 +391,29 @@ function finishTask(
   ctx: OperationContext,
   skipped: boolean,
 ): CompletionResult {
+  const finished = finishUnit(data, taskId, today, ctx, skipped);
+  // Erledigtes Vorziehen aufbrauchen, damit es nicht auf den nächsten Durchgang übergeht.
+  const { completion } = finished;
+  const unit = completion.packageId
+    ? completion.completedPackageRound
+      ? completion.packageId
+      : null
+    : completion.taskId;
+  const settings = unit ? withoutPull(finished.data.settings, unit, today) : null;
+  if (!settings) return finished;
+  return {
+    ...chain(finished, () => ({ settings })),
+    completion,
+  };
+}
+
+function finishUnit(
+  data: AppData,
+  taskId: string,
+  today: IsoDate,
+  ctx: OperationContext,
+  skipped: boolean,
+): CompletionResult {
   const task = findTask(data, taskId);
   if (task.done) throw new DomainError('Die Aufgabe ist bereits erledigt.');
   const completedAt = ctx.now();
@@ -737,6 +760,35 @@ export function removeBudgetException(data: AppData, day: IsoDate): OperationRes
   const exceptions = { ...data.budget.exceptions };
   delete exceptions[day];
   return result(data, { budget: { ...data.budget, exceptions } });
+}
+
+/** Entfernt ein Vorkommen von `unit` aus den heutigen Vorziehungen; `null` = nichts zu ändern. */
+function withoutPull(settings: Settings, unit: string, today: IsoDate): Settings | null {
+  const ids = pulledIdsFor(settings, today);
+  const index = ids.lastIndexOf(unit);
+  if (index < 0) return null;
+  ids.splice(index, 1);
+  return { ...settings, pulledForward: ids.length > 0 ? { day: today, ids } : null };
+}
+
+/**
+ * Zieht eine fällige Einheit (Aufgabe oder Paket) aus „Weitere fällige
+ * Aufgaben“ für heute vor. Sie steht dann vor der automatischen Auswahl und
+ * belegt Budget. Gilt nur für `today`; bei stapelnden Aufgaben je Durchgang.
+ */
+export function pullForward(data: AppData, unit: string, today: IsoDate): OperationResult {
+  const exists =
+    data.tasks.some((task) => task.id === unit && task.packageId === null) ||
+    data.packages.some((workPackage) => workPackage.id === unit);
+  if (!exists) throw new DomainError('Die Aufgabe existiert nicht mehr.');
+  const ids = [...pulledIdsFor(data.settings, today), unit];
+  return result(data, { settings: { ...data.settings, pulledForward: { day: today, ids } } });
+}
+
+/** Nimmt ein Vorziehen für heute zurück. */
+export function releasePull(data: AppData, unit: string, today: IsoDate): OperationResult {
+  const settings = withoutPull(data.settings, unit, today);
+  return settings ? result(data, { settings }) : result(data, {});
 }
 
 export function setAssumeCompletion(data: AppData, assumeCompletion: boolean): OperationResult {

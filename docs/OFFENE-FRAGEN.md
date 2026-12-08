@@ -184,6 +184,10 @@ Soll ein Import den vorhandenen Datenbestand nach Bestätigung vollständig erse
 
 **Bestätigte Entscheidung (8. Dezember 2026):** Bei einmaligen Einzelaufgaben ist wählbar, ob sie zum Tagesbudget zählen; Standard für neue Aufgaben: ja. Zählende Aufgaben werden wie wiederkehrende eingeplant. Vorhandene einmalige Aufgaben behalten das bisherige Verhalten. Ändert die Zusatzregel und Q09/Q16 für diese Aufgaben. Siehe PLANUNGSREGELN.md §16 und F39.
 
+### Q30 — Aufgaben aus „Weitere fällige Aufgaben“ vorziehen
+
+**Bestätigte Entscheidung (8. Dezember 2026):** Heute fällige Aufgaben lassen sich aus „Weitere fällige Aufgaben“ vorziehen. Sie stehen vor der automatischen Auswahl und verdrängen dort Aufgaben, das Budget wird von der Automatik eingehalten. Das Vorziehen gilt für den heutigen Tag und wird gespeichert. Siehe PLANUNGSREGELN.md §17 und F40.
+
 Hinweis zur Nummerierung: Diese Q-IDs sind stabile Dokument-Referenzen und entsprechen nicht durchgehend den fortlaufenden Gesprächsnummern. Die Gesprächsantworten 26–30 sind in Q08, Q22, Q24, Q20 und Q25 übernommen.
 
 ## Entscheidungsprotokoll
@@ -220,3 +224,4 @@ Hinweis zur Nummerierung: Diese Q-IDs sind stabile Dokument-Referenzen und entsp
 | Q27 | Stapeln optional je wiederkehrender Aufgabe; jeder Durchgang einzeln im Budget; optionale Höchstzahl | Bestätigt; Berechnungsdetails als Annahmen A26–A29 |
 | Q28 | Wegklicken: Termin rückt weiter wie beim Abhaken, ohne Budget und Statistik; bei Stapel ein Durchgang je Klick | Bestätigt; Umsetzungsdetails als Annahmen A30–A33 |
 | Q29 | Einmalige Einzelaufgaben: „Zählt zum Tagesbudget“ wählbar, Standard ja, dann Planung wie wiederkehrend; Bestand behält „kein Budget“ | Bestätigt; Details als Annahmen A34–A35 |
+| Q30 | Vorziehen aus „Weitere fällige Aufgaben“: vor der Automatik, belegt Budget und verdrängt, gilt gespeichert für heute | Bestätigt; Details als Annahmen A36–A38 |

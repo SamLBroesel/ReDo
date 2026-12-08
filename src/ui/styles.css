@@ -1503,3 +1503,13 @@ select:focus-visible {
   background: var(--redo-blue);
   color: var(--redo-white);
 }
+
+/* Vorziehen aus „Weitere fällige Aufgaben“ */
+.icon-button--pull {
+  color: var(--redo-blue);
+}
+
+.chip--pulled {
+  background: var(--redo-lime);
+  color: var(--redo-ink);
+}

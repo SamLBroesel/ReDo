@@ -236,3 +236,15 @@ Umsetzungsdetails (Speicherung, Arbeitspakete, Bedienung) stehen in IMPLEMENTIER
 - **Bestand:** Vor dieser Änderung angelegte einmalige Aufgaben zählen weiterhin nicht zum Budget. Bereits erfasste Erledigungen ändern sich nicht.
 
 Umsetzungsdetails stehen in IMPLEMENTIERUNGSANNAHMEN.md (A34–A35).
+
+## 17. Aufgaben aus „Weitere fällige Aufgaben“ vorziehen
+
+**Bestätigt (8. Dezember 2026):** Sind heute mehr Aufgaben fällig, als ins Budget passen, kann der Nutzer Aufgaben oder Arbeitspakete aus „Weitere fällige Aufgaben“ in den heutigen Plan vorziehen.
+
+- **Reihenfolge:** Vorgezogenes steht vor den automatisch ausgewählten Einheiten, in der Reihenfolge des Vorziehens.
+- **Budget:** Vorgezogenes belegt Zeitbudget. Die automatische Auswahl nach §6 füllt anschließend nur die verbleibende Restzeit auf. Dadurch verdrängte Aufgaben stehen unter „Weitere fällige Aufgaben“. Beispiel: 60 Minuten Budget, automatisch A (30) und B (25); C (40) vorgezogen → C, danach eine passende kürzere Aufgabe; A und B rutschen nach unten.
+- **Dauer:** Gilt für den heutigen Tag und bleibt nach einem Neustart erhalten; am nächsten Tag gilt wieder die automatische Auswahl.
+- **Vorschau:** Mit Erledigungsannahme gilt Vorgezogenes wie Eingeplantes als heute erledigt (§7).
+- **Abgrenzung:** Das ist weder ein Vorziehen künftiger Termine (§10 – zukünftige Aufgaben werden weiterhin nicht automatisch vorgezogen) noch eine Prioritätsänderung oder die persönliche Reihenfolge nach §8.
+
+Umsetzungsdetails stehen in IMPLEMENTIERUNGSANNAHMEN.md (A36–A38).

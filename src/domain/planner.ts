@@ -3,7 +3,7 @@ import { addDays, dayRange } from './dates';
 import { compareRanked, computePriority, type Ranked } from './priority';
 import { isRecurring, nextDueDate } from './recurrence';
 import { dueDateAfterIteration, openIterationDueDates } from './stacking';
-import type { AppData, IsoDate, Task, WorkPackage } from './types';
+import type { AppData, IsoDate, Settings, Task, WorkPackage } from './types';
 
 /**
  * Tagesplanung und 14-Tage-Vorschau.
@@ -30,6 +30,8 @@ interface PlannedBase extends Ranked {
   overdue: boolean;
   /** Geplante Dauer: Aufgabe bzw. Summe der offenen Paketaufgaben. */
   durationMinutes: number;
+  /** Vom Nutzer für diesen Tag vorgezogen (steht vor der automatischen Auswahl). */
+  pulled?: boolean;
 }
 
 export interface PlannedTask extends PlannedBase {
@@ -75,6 +77,8 @@ export interface PlanDayInput {
   consumedMinutes: number;
   /** Optional: abweichender (simulierter) Zustand je Aufgaben- bzw. Paket-ID. */
   states?: ReadonlyMap<string, UnitState>;
+  /** Vorgezogene Aufgaben- bzw. Paket-IDs (bei Stapeln ggf. mehrfach), in Reihenfolge. */
+  pulled?: readonly string[];
 }
 
 function stateOf(
@@ -147,6 +151,11 @@ function availableUnits(input: PlanDayInput): PlannedItem[] {
   return units;
 }
 
+/** Aufgaben- bzw. Paket-ID einer Einheit (ohne Durchgangsnummer). */
+export function unitId(item: PlannedItem): string {
+  return item.kind === 'task' ? item.task.id : item.package.id;
+}
+
 export function isRecurringItem(item: PlannedItem): boolean {
   return isRecurring(item.kind === 'task' ? item.task.recurrence : item.package.recurrence);
 }
@@ -178,7 +187,19 @@ export function planDay(input: PlanDayInput): DayPlan {
   let remaining = status.available;
   const budgeted: PlannedItem[] = [];
   const furtherDue: PlannedItem[] = [];
+
+  // Vorgezogene Einheiten zuerst – sie belegen Budget, auch wenn es nicht reicht.
+  const taken = new Set<PlannedItem>();
+  for (const id of input.pulled ?? []) {
+    const item = recurring.find((candidate) => !taken.has(candidate) && unitId(candidate) === id);
+    if (!item) continue;
+    taken.add(item);
+    budgeted.push({ ...item, pulled: true });
+    remaining = Math.max(0, remaining - item.durationMinutes);
+  }
+
   for (const item of recurring) {
+    if (taken.has(item)) continue;
     if (item.durationMinutes <= remaining) {
       budgeted.push(item);
       remaining -= item.durationMinutes;
@@ -200,7 +221,10 @@ export function planDay(input: PlanDayInput): DayPlan {
 }
 
 export interface PreviewInput {
-  data: Pick<AppData, 'tasks' | 'completions' | 'budget'> & { packages?: AppData['packages'] };
+  data: Pick<AppData, 'tasks' | 'completions' | 'budget'> & {
+    packages?: AppData['packages'];
+    settings?: Pick<Settings, 'pulledForward'>;
+  };
   today: IsoDate;
   assumeCompletion: boolean;
   days?: number;
@@ -267,6 +291,7 @@ export function buildPreview(input: PreviewInput): DayPlan[] {
       budgetMinutes: budgetForDay(data.budget, day),
       consumedMinutes: day === today ? consumedMinutes(data.completions, day) : 0,
       states: assumeCompletion ? simulated : undefined,
+      pulled: pulledIdsFor(data.settings, day),
     });
     if (assumeCompletion) {
       for (const item of [...plan.budgeted, ...plan.oneTime]) {
@@ -275,6 +300,15 @@ export function buildPreview(input: PreviewInput): DayPlan[] {
     }
     return plan;
   });
+}
+
+/** Für `day` vorgezogene Einheiten; ältere Tage verfallen automatisch. */
+export function pulledIdsFor(
+  settings: Pick<Settings, 'pulledForward'> | undefined,
+  day: IsoDate,
+): string[] {
+  const pulled = settings?.pulledForward;
+  return pulled && pulled.day === day ? [...pulled.ids] : [];
 }
 
 /** Plan für heute – in beiden Vorschaumodi identisch. */

@@ -11,7 +11,7 @@ Kommuniziere auf Deutsch, knapp und verständlich. Oberfläche und Beschriftunge
 Die folgenden Pfade beziehen sich auf das Projektverzeichnis, in dem diese Datei liegt:
 
 1. `docs/README.md` — Dokumentübersicht und Statusbegriffe.
-2. `docs/FUNKTIONSUMFANG.md` — bestätigte Anforderungen F01–F39 und Prüffälle.
+2. `docs/FUNKTIONSUMFANG.md` — bestätigte Anforderungen F01–F40 und Prüffälle.
 3. `docs/PLANUNGSREGELN.md` — maßgebliche Fachlogik.
 4. `docs/VERLAUF-UND-STATISTIK.md` — echte Erledigungen und Bonusstatistik.
 5. `docs/DATENSICHERUNG.md` — vollständige lokale Sicherung und Wiederherstellung.
@@ -64,6 +64,7 @@ Zusätzlich vorhandene Repository-Anweisungen und bestehende Projektkonventionen
 - Einmalige Aufgaben: „Zählt zum Tagesbudget“ ist je Einzelaufgabe wählbar (F39, PLANUNGSREGELN.md §16), Standard für neue Aufgaben: zählt – dann Planung wie wiederkehrende. Ohne Budget erscheinen sie ab Fälligkeit zusätzlich, verbrauchen kein Budget (auch nicht bei vorzeitiger Erledigung) und bleiben bei null Restbudget sichtbar. Vorhandene einmalige Aufgaben behalten „kein Budget“.
 - Nicht mehr passende fällige wiederkehrende Aufgaben im aufklappbaren Bereich „Weitere fällige Aufgaben“ anzeigen. Dortiges Abhaken ist erlaubt.
 - Bewusstes manuelles Erledigen darf das Budget überschreiten. Überschreitung anzeigen, nicht die tatsächliche Erledigung blockieren. Automatische Vorschläge überschreiten das Budget weiterhin nicht.
+- Heute fällige Aufgaben lassen sich aus „Weitere fällige Aufgaben“ manuell vorziehen (F40, §17): vor der Automatik, belegt Budget, gilt gespeichert für heute.
 - Zukünftige Aufgaben nicht automatisch vorziehen. Der Nutzer darf sie aus einer zukünftigen Tagesansicht bereits heute abhaken; Verbrauch zählt heute.
 
 ### Vorschau und Reihenfolge

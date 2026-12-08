@@ -197,6 +197,15 @@ try {
     await page.getByRole('button', { name: '„Fenster putzen“ erledigen' }).isVisible(),
     'Aufgaben sind nach Offline-Neustart vorhanden (50 Min. unter „Weitere fällige Aufgaben“)',
   );
+  await page.getByRole('button', { name: '„Fenster putzen“ heute vorziehen' }).click();
+  await page.getByText('vorgezogen', { exact: true }).waitFor();
+  await page.reload();
+  await page.getByText('vorgezogen', { exact: true }).waitFor({ timeout: 10000 });
+  check(
+    await page.getByRole('button', { name: '„Fenster putzen“ nicht mehr vorziehen' }).isVisible(),
+    'Vorgezogene Aufgabe steht im Zeitbudget und bleibt nach Neustart vorgezogen',
+  );
+  await page.screenshot({ path: join(shots, '04c-vorgezogen.png'), fullPage: true });
   await addTask('Offline angelegt', 5, { once: true });
   await page.reload();
   await go('#/aufgaben');
