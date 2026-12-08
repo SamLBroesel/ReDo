@@ -264,3 +264,23 @@ describe('Export und Import', () => {
     }
   });
 });
+
+describe('Abgleichsstand (eigener Store)', () => {
+  it('bleibt beim vollständigen Ersetzen (Import) erhalten und ist kein Teil der Daten', async () => {
+    const repo = await openRepository(new IDBFactory());
+    await repo.putSyncValue('base', { rev: 'r1' });
+    await repo.replaceAll(createEmptyData());
+    expect(await repo.getSyncValue('base')).toEqual({ rev: 'r1' });
+    expect(Object.keys(await repo.load()).sort()).toEqual([
+      'areas',
+      'budget',
+      'completions',
+      'packages',
+      'settings',
+      'tasks',
+    ]);
+    await repo.putSyncValue('base', undefined);
+    expect(await repo.getSyncValue('base')).toBeUndefined();
+    repo.close();
+  });
+});

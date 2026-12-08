@@ -92,7 +92,7 @@ Zusätzlich vorhandene Repository-Anweisungen und bestehende Projektkonventionen
 - Lokale dauerhafte Speicherung für Aufgaben, Bereiche, Verlauf, Wochenbudget, Tagesausnahmen und Einstellungen. IndexedDB ist ein Umsetzungsvorschlag.
 - Fachlogik für Datum, Fälligkeit, Priorität und Planung unabhängig von UI und Speicherung halten. Betrachteten Tag explizit übergeben, damit die Regeln gezielt testbar sind.
 - Kalenderdaten ohne Uhrzeit nicht durch unbedachte UTC-Umrechnung um einen Tag verschieben. Offene Monatsend- und Zeitzonenregeln sichtbar dokumentieren.
-- Datenstruktur versionieren und spätere Dropbox-Anbindung ermöglichen. Jetzt keine Dropbox-Anmeldung, keinen Sync und keine Konfliktlösung implementieren.
+- Datenstruktur versionieren. Optionaler Dropbox-Abgleich (F41, `docs/SYNCHRONISATION.md`): je Feld zusammenführen, spätere Änderung gewinnt, Löschen gewinnt, Erledigungen beider Geräte bleiben, gleiche Aufgabe am gleichen Tag zählt einmal (außer Stapeln); erste Verbindung mit Nutzerentscheidung; automatisch + Knopf; offline unverändert nutzbar.
 - Service Worker, Manifest und lokale Ressourcen für Offline-Neustart nach erstem vollständigem Online-Laden vorsehen.
 - Keine zwingenden Online-Aufrufe oder extern geladenen Schriften für Kernfunktionen.
 - GitHub-Pages-Unterpfad bei Assets, Navigation, Service-Worker-Scope und Manifest beachten.
@@ -105,7 +105,7 @@ Zusätzlich vorhandene Repository-Anweisungen und bestehende Projektkonventionen
 - Original-Branding aus `branding/` verwenden; keine Neugestaltung und kein Wischmop.
 - Kobaltblau `#244BFF`, Limettengrün `#D7FF00`, Mitternachtsblau `#101728`, Weiß `#FFFFFF`.
 - Glänzende Kachel- oder Glaswirkung gezielt für Markenflächen einsetzen. Texte auf ruhigen, gut lesbaren Flächen.
-- Android-Handy und Touch-Bedienung priorisieren; Apple-Kompatibilität ist kein Ziel. Spätere PC-Nutzung nicht unnötig erschweren, aber keinen Sync vorwegnehmen.
+- Android-Handy und Touch-Bedienung priorisieren; Apple-Kompatibilität ist kein Ziel. PC-Nutzung im Browser über den Dropbox-Abgleich.
 - Aktionen gut erreichbar, Status nicht ausschließlich über Farbe darstellen. Sichtbaren Fokus und verständliche Beschriftungen verwenden.
 - Leere Zustände sinnvoll gestalten. Keine erfundenen Nutzerdaten automatisch speichern; eventuelle Demo-Daten nur ausdrücklich und getrennt anbieten.
 - Logo, Browser-Favicon und installierbare App-Icons einbinden. Das mitgelieferte Manifest ist eine Vorlage; Pfade an das tatsächliche Hosting anpassen.

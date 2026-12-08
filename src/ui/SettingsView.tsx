@@ -2,15 +2,11 @@ import { useEffect, useRef, useState } from 'preact/hooks';
 import { actions, showNotice, type AppState } from '../app/store';
 import { formatLongDate, weekdayName } from '../domain/dates';
 import { WEEKDAYS, type AppData } from '../domain/types';
-import {
-  backupFileName,
-  createBackup,
-  parseBackup,
-  serializeBackup,
-  type BackupSummary,
-} from '../storage/backup';
+import { parseBackup, type BackupSummary } from '../storage/backup';
 import { ConfirmDialog, Icon, MinutesInput, parseWholeNumber } from './components';
 import { countLabel, minutesLabel } from './format';
+import { SyncSection } from './SyncSection';
+import { downloadBackup } from './download';
 
 function WeeklyBudget({ weekly }: { weekly: number[] }) {
   const [values, setValues] = useState(() => weekly.map(String));
@@ -138,17 +134,7 @@ function Backup({ state }: { state: AppState }) {
   } | null>(null);
   const [errors, setErrors] = useState<string[]>([]);
 
-  const exportData = () => {
-    const text = serializeBackup(createBackup(state.data, new Date().toISOString()));
-    const url = URL.createObjectURL(new Blob([text], { type: 'application/json' }));
-    const link = document.createElement('a');
-    link.href = url;
-    link.download = backupFileName(state.today);
-    document.body.append(link);
-    link.click();
-    link.remove();
-    setTimeout(() => URL.revokeObjectURL(url), 10_000);
-  };
+  const exportData = () => downloadBackup(state.data, state.today);
 
   const chooseFile = async (event: Event) => {
     const input = event.currentTarget as HTMLInputElement;
@@ -179,8 +165,9 @@ function Backup({ state }: { state: AppState }) {
     <section class="card">
       <h2>Datensicherung</h2>
       <p class="section__note">
-        Deine Daten liegen nur auf diesem Gerät. Eine Sicherungsdatei enthält Aufgaben, Bereiche,
-        Verlauf, Budgets und Einstellungen und funktioniert auch offline.
+        Deine Daten liegen auf diesem Gerät (und, falls verbunden, in deiner Dropbox). Eine
+        Sicherungsdatei enthält Aufgaben, Bereiche, Verlauf, Budgets und Einstellungen und
+        funktioniert auch offline.
       </p>
       <div class="button-row">
         <button type="button" class="button button--primary" onClick={exportData}>
@@ -252,7 +239,8 @@ function Backup({ state }: { state: AppState }) {
               </ul>
               <p>
                 <strong>Alle aktuellen Daten auf diesem Gerät werden vollständig ersetzt</strong>,
-                nicht zusammengeführt.
+                nicht zusammengeführt. Ist die Dropbox verbunden, wird der neue Stand anschließend
+                abgeglichen.
               </p>
               <button
                 type="button"
@@ -275,7 +263,7 @@ export function SettingsView({ state }: { state: AppState }) {
     <div class="view">
       <header class="view__header">
         <h1>Einstellungen</h1>
-        <p class="view__sub">Zeitbudget, Vorschau und Datensicherung</p>
+        <p class="view__sub">Zeitbudget, Vorschau, Abgleich und Datensicherung</p>
       </header>
       <WeeklyBudget weekly={data.budget.weekly} />
       <BudgetExceptions exceptions={data.budget.exceptions} today={today} />
@@ -291,16 +279,17 @@ export function SettingsView({ state }: { state: AppState }) {
           <span class="switch__track" aria-hidden="true" />
           <span class="switch__text">
             <strong>Erledigung für die Vorschau annehmen</strong>
-            <small>Wird auf diesem Gerät gespeichert. Ändert keine echten Daten.</small>
+            <small>Ändert keine echten Daten.</small>
           </span>
         </label>
       </section>
+      <SyncSection state={state} />
       <Backup state={state} />
       <section class="card card--quiet">
         <h2>Über ReDo</h2>
         <p class="section__note">
-          Version {__APP_VERSION__}. Funktioniert nach dem ersten Laden auch offline. Keine
-          Anmeldung, keine Synchronisation – alle Daten bleiben auf diesem Gerät.
+          Version {__APP_VERSION__}. Funktioniert nach dem ersten Laden auch offline. Ohne
+          Dropbox-Verbindung bleiben alle Daten auf diesem Gerät.
         </p>
       </section>
     </div>

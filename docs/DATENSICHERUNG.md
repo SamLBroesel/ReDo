@@ -4,7 +4,7 @@
 
 Die erste Version bietet Datei-Export und -Import zur lokalen Sicherung und Wiederherstellung. Dies funktioniert ohne Dropbox und muss zur Offline-Nutzung passen. Die Bedienung ist zuerst auf Android-Handys ausgerichtet.
 
-Eine Sicherungsdatei ist keine automatische Synchronisation. Der spätere Abgleich zwischen Android-Handy und PC-Browser über Dropbox gehört nicht zu dieser ersten Version.
+Eine Sicherungsdatei ist keine automatische Synchronisation. Der optionale Dropbox-Abgleich (F41) ist in SYNCHRONISATION.md beschrieben; er verwendet dasselbe Dateiformat. Ein Import auf einem verbundenen Gerät wird anschließend abgeglichen.
 
 ## Vollständiger Sicherungsumfang
 
@@ -36,7 +36,7 @@ Die Dateiprüfung muss vor der Bestätigung und vor Änderungen stattfinden. Ung
 - Ungültige Dateien ablehnen, ohne den bisherigen Bestand teilweise zu überschreiben.
 - Nach erfolgreichem Import Pläne, Restbudgets und Statistik konsistent aus dem wiederhergestellten Stand berechnen.
 
-Das Dateiformat JSON und die zusätzlichen technischen Maßnahmen sind Umsetzungsvorschläge; vollständiger Sicherungsumfang und Ersetzen nach Prüfung und Bestätigung sind beschlossen. Keine Konfliktlösung oder Dropbox-Anmeldung aus dieser Funktion ableiten.
+Das Dateiformat JSON und die zusätzlichen technischen Maßnahmen sind Umsetzungsvorschläge; vollständiger Sicherungsumfang und Ersetzen nach Prüfung und Bestätigung sind beschlossen. Die Konfliktregeln des Dropbox-Abgleichs gelten nicht für den Import: Ein Import ersetzt immer vollständig.
 
 ## Prüfkriterien
 

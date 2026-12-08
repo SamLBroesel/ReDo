@@ -1513,3 +1513,20 @@ select:focus-visible {
   background: var(--redo-lime);
   color: var(--redo-ink);
 }
+
+/* Dropbox-Abgleich */
+.sync-status {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  margin: 0.25rem 0 0.75rem;
+  font-weight: 600;
+}
+
+.sync-status--error {
+  color: var(--color-danger);
+}
+
+.sync-status .icon {
+  flex: none;
+}

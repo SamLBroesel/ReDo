@@ -2,6 +2,7 @@ import { useEffect } from 'preact/hooks';
 import { useAppState, useRoute } from '../app/hooks';
 import { UNDO_OFFER_MS, actions, dismissNotice, type AppState } from '../app/store';
 import { useUpdateAvailable, applyUpdate } from '../app/serviceWorker';
+import { useSync } from '../sync/instance';
 import { Icon, type IconName } from './components';
 import { PreviewView } from './PreviewView';
 import { SettingsView } from './SettingsView';
@@ -82,6 +83,27 @@ function UpdateBanner() {
   );
 }
 
+/** Hinweis außerhalb der Einstellungen, wenn der Abgleich eine Entscheidung oder Anmeldung braucht. */
+function SyncBanner({ current }: { current: string }) {
+  const { state } = useSync();
+  if (!state || current === 'einstellungen') return null;
+  const needsChoice = state.status === 'needs-choice';
+  const needsLogin = state.status === 'error' && state.error?.kind === 'auth';
+  if (!needsChoice && !needsLogin) return null;
+  return (
+    <div class="update-banner" role="status">
+      <span>
+        {needsChoice
+          ? 'Dropbox-Abgleich: Bitte wählen, welche Daten gelten sollen.'
+          : 'Dropbox-Abgleich: Bitte neu verbinden.'}
+      </span>
+      <a class="button button--lime button--small" href="#/einstellungen">
+        Öffnen
+      </a>
+    </div>
+  );
+}
+
 export function App() {
   const state = useAppState();
   const segments = useRoute();
@@ -128,6 +150,7 @@ export function App() {
         </a>
       </header>
       <UpdateBanner />
+      <SyncBanner current={current} />
       <main id="main" class="app-main" tabIndex={-1}>
         {content}
       </main>

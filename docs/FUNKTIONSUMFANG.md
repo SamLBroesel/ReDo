@@ -10,7 +10,7 @@
 |---|---|
 | F01 | Die App wird als PWA über GitHub Pages bereitgestellt. Primäres Ziel der ersten Version sind Android-Handys. |
 | F02 | Die App funktioniert offline. |
-| F03 | Die erste Version benötigt keine Synchronisation. |
+| F03 | Die erste Version benötigt keine Synchronisation. **Ergänzt (8. Dezember 2026):** Ein optionaler Dropbox-Abgleich ist hinzugekommen (F41); ohne Verbindung bleibt alles lokal. |
 | F04 | Aufgaben lassen sich verwalten. Einzelne Bedienaktionen sind noch auszuarbeiten. |
 | F05 | Jede Aufgabe besitzt eine geschätzte Dauer. |
 | F06 | Aufgaben können einen Wiederholungsrhythmus haben. |
@@ -48,6 +48,7 @@
 | F38 | Anstehende Aufgaben lassen sich **wegklicken**, wenn sie nicht nötig sind (Beispiel: Pappe wegbringen, aber es ist keine da). Der Termin gilt danach wie beim Abhaken als abgeschlossen, ist aber keine Erledigung: kein Budgetverbrauch, keine Statistik. Bei stapelnden Aufgaben entfernt ein Klick einen Durchgang. Details siehe PLANUNGSREGELN.md §15. |
 | F39 | Bei einmaligen Einzelaufgaben ist wählbar, ob sie **zum Tagesbudget zählen**. Standard für neue Aufgaben: zählt. Dann wird die Aufgabe wie eine wiederkehrende nach Priorität im Zeitbudget eingeplant (ganz oder gar nicht, sonst „Weitere fällige Aufgaben“) und verbraucht beim Abhaken Budget. Ohne Budget gilt F22 unverändert. Bereits vorhandene einmalige Aufgaben behalten das bisherige Verhalten (kein Budget). Wiederkehrende Aufgaben zählen immer; Arbeitspakete folgen F36. Details siehe PLANUNGSREGELN.md §16. |
 | F40 | In der heutigen Tagesansicht lassen sich Aufgaben und Arbeitspakete aus „Weitere fällige Aufgaben“ **vorziehen**. Vorgezogenes steht vor der automatischen Auswahl und belegt Zeitbudget; die automatische Auswahl füllt nur das restliche Budget auf, verdrängte Aufgaben rutschen in „Weitere fällige Aufgaben“. Das Vorziehen gilt für den heutigen Tag, bleibt nach einem Neustart erhalten und verfällt am nächsten Tag. Es ist kein Vorziehen künftiger Termine (F14) und ändert keine Priorität. Details siehe PLANUNGSREGELN.md §17. |
+| F41 | Optionaler **Abgleich über Dropbox** zwischen mehreren Geräten (Handy, PC-Browser). Zusammenführen je Feld; bei Konflikt im selben Feld gewinnt die spätere Änderung, Löschen gewinnt gegen Bearbeiten, Erledigungen beider Geräte bleiben erhalten; dieselbe Aufgabe am selben Tag auf zwei Geräten abgehakt zählt einmal (außer bei stapelnden Aufgaben). Bei der ersten Verbindung wird eine leere Seite übernommen, sonst entscheidet der Nutzer, welche Seite gilt. Abgleich automatisch (Start, sichtbar/online, kurz nach Änderungen) und auf Knopfdruck; offline unverändert nutzbar. Details siehe SYNCHRONISATION.md. |
 
 **Ergänzung zu F18:** Nicht passende fällige wiederkehrende Aufgaben sind nach F33 separat erreichbar. Sie zählen erst bei tatsächlicher Erledigung zum verbrauchten Budget. Ihre zusätzliche Anzeige allein erweitert nicht den automatisch ausgewählten Plan innerhalb des Budgets.
 
@@ -63,7 +64,7 @@
 
 ## Späterer Ausbau
 
-**Bestätigte Richtung:** Synchronisation kann später ergänzt werden und soll dann Dropbox verwenden. Sie gehört nicht zur ersten Version. Zusammen mit dieser Erweiterung ist die Nutzung im Browser auf dem PC vorgesehen. Zeitpunkt, Konfliktlösung und Benutzerablauf sind nicht festgelegt. Eine Unterstützung von Apple-Geräten ist nicht erforderlich.
+**Bestätigte Richtung:** Synchronisation verwendet Dropbox. **Umgesetzt (8. Dezember 2026):** F41, Konfliktregeln und Ablauf siehe SYNCHRONISATION.md. Damit ist auch die Nutzung im Browser auf dem PC vorgesehen. Eine Unterstützung von Apple-Geräten ist nicht erforderlich.
 
 ## Gewünschte Bonusfunktion: Tagesstatistik
 
@@ -125,3 +126,9 @@ Erinnerungen, Benachrichtigungen, Timer, tatsächliche Zeitmessung, gemeinsame H
 46. Nach dem Update zählen vorhandene einmalige Aufgaben weiterhin nicht zum Budget; Sicherungen älterer Formate werden ebenso übernommen.
 47. 60 Minuten Budget, automatisch eingeplant A (30) und B (25), unter „Weitere fällige Aufgaben“ C (40) und D (15). Wird C vorgezogen, zeigt der Plan C vorn, danach D; A und B stehen unter „Weitere fällige Aufgaben“. Nach einem Neustart am selben Tag gilt das weiterhin, am Folgetag nicht mehr.
 48. Mit Erledigungsannahme gilt in der Vorschau eine vorgezogene Aufgabe als heute erledigt; die dadurch verdrängten Aufgaben erscheinen an den Folgetagen.
+49. Handy ändert offline den Namen von „Bad putzen“, der PC die Dauer. Nach dem Abgleich haben beide Geräte den neuen Namen und die neue Dauer. Ändern beide den Namen, gilt der zuletzt geänderte.
+50. Der PC löscht eine Aufgabe, das Handy bearbeitet sie gleichzeitig offline: Nach dem Abgleich ist sie auf beiden Geräten gelöscht; ihr Erledigungsverlauf bleibt erhalten.
+51. „Müll rausbringen“ wird am selben Tag auf Handy und PC offline abgehakt: Nach dem Abgleich gibt es eine Erledigung (Budget und Statistik einmal). Bei „Wäsche waschen“ (stapelnd) bleiben beide Durchgänge erhalten. An verschiedenen Tagen bleiben beide Erledigungen.
+52. Erste Verbindung eines neuen, leeren Geräts übernimmt die Dropbox ohne Rückfrage; ein Gerät mit eigenen Daten bei gefüllter Dropbox fragt nach und ändert bis zur Entscheidung nichts.
+53. Eine ungültige Datei oder eine Datei einer neueren ReDo-Version in der Dropbox verändert den lokalen Bestand nicht; es erscheint ein Hinweis.
+54. Ohne Netz bleiben alle Funktionen nutzbar; die Änderungen werden beim nächsten Abgleich übertragen. Wiederholtes Abgleichen ohne Änderungen schreibt nichts.

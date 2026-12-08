@@ -44,6 +44,13 @@ Stand: 8. Dezember 2026. Dieses Dokument trennt **Annahmen der Implementierung**
 | A36 | Bedienung des Vorziehens (§17) | Pfeil nach oben an jeder Einheit unter „Weitere fällige Aufgaben“, nur in „Heute“. Vorgezogenes trägt den Vermerk „vorgezogen“ und einen Pfeil nach unten zum Zurücklegen. Paketaufgaben werden nur als ganzes Paket vorgezogen. | `DayPlanView.tsx` |
 | A37 | Vorziehen über das Restbudget hinaus | Erlaubt, weil bewusst gewählt: Vorgezogenes wird auch eingeplant, wenn die Restzeit nicht reicht; „frei“ zeigt dann 0, die automatische Auswahl fügt nichts mehr hinzu. Eine Überschreitung entsteht erst beim tatsächlichen Abhaken (§6). | `planDay` |
 | A38 | Speicherung und Verbrauch | Gespeichert in den Einstellungen als Tag plus Liste der Aufgaben- bzw. Paket-IDs (in der Sicherung enthalten). Erledigen oder Wegklicken verbraucht das Vorziehen der Einheit (bei Stapeln je Durchgang, bei Paketen mit Abschluss der Runde); Rückgängig stellt es nicht wieder her. | `pullForward`, `releasePull`, `Settings.pulledForward` |
+| A39 | „Spätere Änderung“ beim Abgleich | Aufgaben und Pakete: Zeitstempel `updatedAt` des Datensatzes. Bereiche, Budget und Einstellungen haben keinen eigenen Zeitstempel; dort zählt der Zeitpunkt der letzten Änderung des jeweiligen Geräts. Gleichstand → dieses Gerät. Uhren der Geräte werden als ungefähr richtig vorausgesetzt. | `src/sync/merge.ts` |
+| A40 | Granularität | Wochenprofil als Ganzes (sieben Werte), Tagesausnahmen je Datum, Einstellungen je Feld, Wiederholungsregel einer Aufgabe als ein Feld. | `mergeBudget`, `mergeRecord` |
+| A41 | „Dieselbe Aufgabe am selben Tag“ | Gilt für Erledigungen und Weggeklicktes seit dem letzten gemeinsamen Stand. Haben beide Geräte Einträge, bleiben die des Geräts mit mehr Einträgen (Gleichstand → dieses Gerät). Fälligkeit und Status der Aufgabe folgen A39. | `dedupeCompletions` |
+| A42 | Paketrunde auf zwei Geräten abgeschlossen | Sind nach dem Zusammenführen alle Aufgaben eines Pakets erledigt, wird die Runde mit dem Abgleichstag als Stichtag abgeschlossen (wie beim Löschen der letzten offenen Paketaufgabe). | `repairMergedData` |
+| A43 | Vorziehen und Vorschau-Einstellung | Werden wie alle Einstellungen abgeglichen (gelten also auf allen verbundenen Geräten). | `Settings` |
+| A44 | Rückgängig nach Abgleich | Bleibt angeboten, solange die Erledigung nach dem Abgleich noch vorhanden ist. | `updateFromSync` |
+| A45 | Verbindung getrennt oder Anmeldung ungültig | Der gemeinsame Stand wird verworfen; erneutes Verbinden wird wie eine erste Verbindung behandelt (bei gleichen Daten ohne Rückfrage). | `src/sync/instance.ts` |
 
 ## B. Technische Routineentscheidungen
 
@@ -55,16 +62,18 @@ Stand: 8. Dezember 2026. Dieses Dokument trennt **Annahmen der Implementierung**
 - **Icons:** Originaldateien aus `branding/` nach `public/icons/` kopiert. Manifest mit `purpose: "any"`, keine maskable-Deklaration (BRANDING §8).
 - **Zusätzliche Zustandsfarben:** Warnung (Orange-Ton) und Fehler (Rot) sind nicht im Branding festgelegt; sie unterscheiden sich klar von Limettengrün und werden immer mit Symbol und Text kombiniert.
 - **Hell-Modus:** Nur ein heller Modus mit dunkler Markenkopfzeile; Dark Mode ist nicht entschieden.
-- **Dropbox-Vorbereitung:** Stabile UUIDs, Zeitstempel `createdAt`/`updatedAt`, versionierte Datenstruktur. Kein Login, kein Sync.
+- **Dropbox-Abgleich:** Eine Datei `/daten.json` im App-Ordner im Sicherungsformat, bedingtes Schreiben per Revision, Dreiwege-Zusammenführung. Anmeldung, API-Zugriff und PKCE aus Seedly übernommen (`src/dropbox/`); Seedlys Änderungsprotokoll wurde bewusst nicht übernommen, weil ReDo nur wenige, kleine Daten hat. Abgleichsstand im eigenen IndexedDB-Store `sync` (Datenbankversion 6), nicht in Sicherungen. Nur ein Fenster gleicht gleichzeitig ab (Web Locks).
 
 ## C. Bekannte Einschränkungen
 
 Am 8. Dezember 2026 als für Version 1 hinnehmbar bestätigt:
 
-- Wird die App in mehreren Tabs gleichzeitig benutzt, sieht ein Tab Änderungen des anderen erst nach Neuladen.
+- Wird die App in mehreren Tabs gleichzeitig benutzt, sieht ein Tab Änderungen des anderen erst nach Neuladen. Bei verbundener Dropbox gleichen die Tabs nacheinander ab; Daten gehen dabei nicht verloren.
+- Konflikte im selben Feld werden ohne Rückfrage nach A39 entschieden; es gibt keine Konfliktansicht.
 - Erledigte einmalige Aufgaben lassen sich nicht wieder öffnen, nur löschen (siehe A12).
 - Bereits angezeigte Formulare werden bei einem App-Update nicht gesichert; das Update wird erst nach Zustimmung aktiviert.
 
 ## D. Noch ausstehende Prüfung
 
+- Der Dropbox-Abgleich ist nur gegen eine simulierte Dropbox getestet. Anmeldung und Abgleich mit der echten Dropbox sind erst nach Einrichtung eines App-Keys prüfbar (SYNCHRONISATION.md, Einrichtung).
 - Auf einem echten Android-Gerät wurde noch nicht geprüft (Installation, Offline-Start, Datei speichern/auswählen, Touch). Geprüft wurde in Desktop-Chrome mit mobiler Bildschirmgröße und Touch-Emulation.

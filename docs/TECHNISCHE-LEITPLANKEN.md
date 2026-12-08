@@ -4,8 +4,7 @@
 
 - PWA, Bereitstellung über GitHub Pages.
 - Offline nutzbar.
-- Zunächst keine Synchronisation.
-- Später gegebenenfalls Synchronisation mit Dropbox.
+- Optionaler Abgleich mit Dropbox (F41, SYNCHRONISATION.md); ohne Verbindung bleibt alles lokal.
 - Erste Version vorrangig für Android-Handys, mit für Touch geeigneter Bedienung.
 - Browser-Nutzung auf dem PC ist später gemeinsam mit der Synchronisation vorgesehen.
 - Apple-Geräte sind kein erforderliches Unterstützungsziel.
@@ -22,8 +21,8 @@ Für Offline-Nutzung müssen Anwendung und benötigte Ressourcen lokal verfügba
 - Aufgaben und Erledigungen lokal in einer strukturierten Datenbank wie IndexedDB speichern.
 - Anwendungshülle, Logo, Icons und Schriften offline bereitstellen. Keine zwingend benötigten externen Schrift- oder Skriptaufrufe.
 - Fachliche Planung unabhängig von Darstellung und Speicherung halten, damit Regeln gezielt geprüft werden können.
-- Stabile IDs und eine versionierte Datenstruktur vorsehen. Eine spätere Dropbox-Anbindung soll möglich bleiben, wird jetzt aber nicht implementiert.
-- Kein Dropbox-Login, keine Zugangsdaten und kein Synchronisationsablauf in der ersten Version.
+- Stabile IDs und eine versionierte Datenstruktur vorsehen.
+- Dropbox-Anmeldung per OAuth/PKCE direkt aus dem Browser, ohne eigenen Server; einzige Online-Aufrufe sind die optionalen Dropbox-Anfragen (siehe SYNCHRONISATION.md).
 - Bei GitHub-Projektseiten den Repository-Unterpfad für Assets, Navigation, Service-Worker-Bereich und Manifest berücksichtigen.
 - Updates der Anwendung von Nutzerdaten trennen: Ein Austausch des Offline-Caches darf keine Aufgaben löschen.
 
@@ -33,7 +32,7 @@ Für Offline-Nutzung müssen Anwendung und benötigte Ressourcen lokal verfügba
 
 **Vorgesehene Kernfunktionen offline:** Aufgabenverwaltung einschließlich eigener Bereiche, Planerstellung, Abhaken, Rückgängig, Umsortieren, Einstellungen und lokaler Datei-Export/-Import. Auch die Bonusstatistik soll mit den lokalen Daten offline funktionieren.
 
-Die Daten liegen zunächst nur auf dem jeweiligen Gerät bzw. im jeweiligen Browser. Eine lokale Sicherung per Datei-Export/-Import ist bestätigt und ersetzt keine automatische Synchronisation. Details und offene Entscheidungen stehen in [DATENSICHERUNG.md](DATENSICHERUNG.md).
+Die Daten liegen auf dem jeweiligen Gerät bzw. im jeweiligen Browser und – nur bei verbundener Dropbox – zusätzlich in einer Datei im Dropbox-App-Ordner. Eine lokale Sicherung per Datei-Export/-Import ist bestätigt und ersetzt keine automatische Synchronisation. Details und offene Entscheidungen stehen in [DATENSICHERUNG.md](DATENSICHERUNG.md).
 
 ## Vor Umsetzung konkretisieren
 

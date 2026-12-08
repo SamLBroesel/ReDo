@@ -26,6 +26,7 @@ import {
 } from '../domain/operations';
 import { createEmptyData, type AppData, type Completion, type IsoDate } from '../domain/types';
 import { openRepository, type Repository } from '../storage/repository';
+import { sameData } from '../sync/merge';
 
 /**
  * Anwendungszustand und Aktionen. Verbindet Fachlogik (rein) mit der
@@ -67,6 +68,7 @@ let state: AppState = {
   failure: null,
 };
 const listeners = new Set<Listener>();
+const changeListeners = new Set<Listener>();
 let repository: Repository | null = null;
 let queue: Promise<unknown> = Promise.resolve();
 let serial = 0;
@@ -104,6 +106,67 @@ export function showNotice(kind: Notice['kind'], text: string): void {
 
 export function dismissNotice(): void {
   setState({ notice: null });
+}
+
+/** Schlüssel für den Zeitpunkt der letzten lokalen Änderung (Abgleich). */
+const CHANGED_AT_KEY = 'redo.sync.changedAt';
+
+/** Zeitpunkt der letzten Änderung durch den Nutzer auf diesem Gerät (ISO), sonst leer. */
+export function getLocalChangedAt(): string {
+  try {
+    return localStorage.getItem(CHANGED_AT_KEY) ?? '';
+  } catch {
+    return '';
+  }
+}
+
+/** Benachrichtigt nach jeder gespeicherten Änderung durch den Nutzer (nicht durch den Abgleich). */
+export function onLocalChange(listener: Listener): () => void {
+  changeListeners.add(listener);
+  return () => changeListeners.delete(listener);
+}
+
+function localChanged(): void {
+  try {
+    localStorage.setItem(CHANGED_AT_KEY, context.now());
+  } catch {
+    // Ohne localStorage gilt die Änderungszeit der Gegenseite.
+  }
+  changeListeners.forEach((listener) => listener());
+}
+
+/** Gerätebezogene Werte des Abgleichs (eigener Store, nicht Teil der Sicherung). */
+export const syncStorage = {
+  get: <T>(key: string): Promise<T | undefined> =>
+    repository ? repository.getSyncValue<T>(key) : Promise.resolve(undefined),
+  put: async <T>(key: string, value: T | undefined): Promise<void> => {
+    if (!repository) throw new Error('Daten noch nicht geladen.');
+    await repository.putSyncValue(key, value);
+  },
+};
+
+/**
+ * Übernimmt einen Stand aus dem Abgleich – in der Schreibwarteschlange, damit
+ * keine gleichzeitige Nutzeränderung verloren geht. Gibt den gespeicherten Stand zurück.
+ */
+export function updateFromSync(update: (current: AppData) => AppData): Promise<AppData> {
+  const task = queue.then(async () => {
+    if (!repository) throw new Error('Daten noch nicht geladen.');
+    const current = state.data;
+    const next = update(current);
+    if (next === current || sameData(next, current)) return current;
+    await repository.replaceAll(next);
+    // Rückgängig nur anbieten, solange die Erledigung noch vorhanden ist.
+    const undo =
+      state.undo &&
+      next.completions.some((completion) => completion.id === state.undo?.completion.id)
+        ? state.undo
+        : null;
+    setState({ data: next, undo });
+    return next;
+  });
+  queue = task.catch(() => undefined);
+  return task;
 }
 
 /** Lädt den lokalen Bestand. */
@@ -158,6 +221,7 @@ function run(
       return false;
     }
     setState({ data: result.data, undo: null, ...onSuccess?.(result) });
+    localChanged();
     return true;
   });
   queue = task.catch(() => undefined);
@@ -249,6 +313,7 @@ export const actions = {
         return false;
       }
       setState({ data, undo: null });
+      localChanged();
       return true;
     });
     queue = task.catch(() => undefined);

@@ -10,6 +10,7 @@ Stand: 8. Dezember 2026. Arbeitsfassung zur gemeinsamen Klärung, noch keine vol
 - [OFFENE-FRAGEN.md](OFFENE-FRAGEN.md): Entscheidungen mit Beispielen und Vorschlägen.
 - [VERLAUF-UND-STATISTIK.md](VERLAUF-UND-STATISTIK.md): tatsächliche Erledigungen, Tagesbudget und gewünschte Bonusstatistik.
 - [DATENSICHERUNG.md](DATENSICHERUNG.md): lokaler Datei-Export/-Import und noch offene Importregeln.
+- [SYNCHRONISATION.md](SYNCHRONISATION.md): optionaler Dropbox-Abgleich, Konfliktregeln und Einrichtung.
 - Das separat bereitgestellte `BRANDING.md` beschreibt die Gestaltung.
 - [IMPLEMENTIERUNGSANNAHMEN.md](IMPLEMENTIERUNGSANNAHMEN.md): Annahmen und technische Entscheidungen der Umsetzung, getrennt von bestätigten Anforderungen; bekannte Einschränkungen.
 

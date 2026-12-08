@@ -3,3 +3,7 @@ dist/
 *.log
 .vite/
 test-results/
+
+# Lokale Umgebungsvariablen (z. B. VITE_DROPBOX_APP_KEY)
+.env.local
+.env.*.local

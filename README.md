@@ -1,6 +1,6 @@
 # ReDo
 
-Offline nutzbare PWA für wiederkehrende und einmalige Aufgaben mit zeitbudgetbasierter Tagesplanung. Primäres Ziel: Android-Handys. Statisch baubar für GitHub Pages, ohne eigenen Server.
+Offline nutzbare PWA für wiederkehrende und einmalige Aufgaben mit zeitbudgetbasierter Tagesplanung. Primäres Ziel: Android-Handys. Statisch baubar für GitHub Pages, ohne eigenen Server. Optionaler Abgleich mehrerer Geräte über Dropbox.
 
 Fachliche Grundlage: [`docs/`](docs/README.md) und [`BRANDING.md`](BRANDING.md). Annahmen der Umsetzung und bekannte Einschränkungen: [`docs/IMPLEMENTIERUNGSANNAHMEN.md`](docs/IMPLEMENTIERUNGSANNAHMEN.md).
 
@@ -26,6 +26,8 @@ Voraussetzung: Node.js 24.
 ```
 src/domain/    Fachlogik, rein und ohne UI/Speicher: Datum, Wiederholung, Priorität, Budget, Planung, Vorschau, Operationen, Statistik
 src/storage/   IndexedDB mit Migrationen, Sicherungsformat und Importprüfung
+src/sync/      Dropbox-Abgleich: Zusammenführung (rein), Abgleichsablauf, Steuerung, Dropbox-Anbindung
+src/dropbox/   Dropbox-Anmeldung (OAuth/PKCE) und API-Zugriff, übernommen aus Seedly
 src/app/       Zustand und Aktionen (verbindet Fachlogik und Speicher), Service-Worker-Registrierung
 src/ui/        Preact-Oberfläche
 src/sw/        Vorlage des Service Workers (wird beim Build mit Dateiliste und Version gefüllt)
@@ -45,7 +47,8 @@ Die Fachlogik bekommt den betrachteten Tag immer explizit übergeben (`today`, `
 - **Einmalige Aufgaben und Budget:** Im Aufgabenformular „Zählt zum Tagesbudget“ (Standard an). An: Planung wie wiederkehrende Aufgaben. Aus: erscheint zusätzlich unter „Einmalige Aufgaben – zusätzlich“ und verbraucht keine Zeit.
 - **Stapeln:** Im Aufgabenformular „Verpasste Wiederholungen stapeln“ (optional mit Höchstzahl). Nicht erledigte Termine kommen dann als weitere Durchgänge hinzu („Durchgang 1 von 2“); jeder Durchgang wird einzeln eingeplant und abgehakt.
 - **Statistik:** Anzahl und geschätzte Minuten pro tatsächlichem Erledigungstag (letzte 14 Tage, ältere aufklappbar).
-- **Einstellungen:** Wochenprofil, abweichende Tage, Vorschaumodus, Sicherung exportieren/importieren (Import prüft zuerst, zeigt eine Zusammenfassung und ersetzt erst nach Bestätigung vollständig).
+- **Einstellungen:** Wochenprofil, abweichende Tage, Vorschaumodus, Dropbox-Abgleich, Sicherung exportieren/importieren (Import prüft zuerst, zeigt eine Zusammenfassung und ersetzt erst nach Bestätigung vollständig).
+- **Dropbox-Abgleich:** „Mit Dropbox verbinden“ in den Einstellungen. Danach gleicht ReDo automatisch ab (beim Öffnen, wenn die App wieder sichtbar oder online ist, wenige Sekunden nach Änderungen) oder über „Jetzt abgleichen“. Bei der ersten Verbindung mit Daten auf beiden Seiten fragt ReDo, welche Seite gelten soll. Regeln: [`docs/SYNCHRONISATION.md`](docs/SYNCHRONISATION.md).
 
 ## GitHub Pages
 
@@ -55,6 +58,8 @@ Der Workflow [`.github/workflows/deploy-pages.yml`](.github/workflows/deploy-pag
 
 **Mehrere PWAs unter einem GitHub-Konto:** Alle liegen auf demselben Ursprung `https://<nutzer>.github.io`. Eine Manifest-`id` wie `"./"` wird dort gegen den Ursprung aufgelöst und ist dann für alle Apps gleich – Chrome bietet statt „Installieren“ nur „In App öffnen“ an und will die andere App ersetzen. ReDo setzt deshalb keine `id`; andere Apps unter demselben Konto sollten ebenfalls keine `id` oder eine eindeutige wie `"/AppName/"` verwenden.
 
+**Dropbox-App-Key:** Der Abgleich braucht eine eigene Dropbox-App (einmalig, Schritte in [`docs/SYNCHRONISATION.md`](docs/SYNCHRONISATION.md#einrichtung-einmalig)). Ihren App-Key als Repository-Variable `DROPBOX_APP_KEY` hinterlegen; der Workflow setzt ihn beim Build als `VITE_DROPBOX_APP_KEY` ein. Lokal genügt eine Datei `.env.local` mit `VITE_DROPBOX_APP_KEY=…`. Ohne Key ist der Abgleich ausgeblendet erklärt, alles andere funktioniert.
+
 Alternativ kann der Inhalt von `dist/` nach `npm run build` auf einen beliebigen statischen HTTPS-Host kopiert werden. Service Worker funktionieren nur über HTTPS oder `localhost`.
 
 ## Offline und Updates
@@ -63,7 +68,7 @@ Nach dem ersten vollständigen Online-Aufruf liegt die App im Cache des Service 
 
 ## Prüfstand
 
-- 129 Unit-/Speichertests zu den Prüffällen 1–5, 8–27, 29–33, 35–48 (Arbeitspakete in `tests/packages.test.ts`, Stapeln und Wegklicken in `tests/stacking-skip.test.ts`, Budget-Option in `tests/budget-option.test.ts`, Vorziehen in `tests/pull-forward.test.ts`).
-- `check:offline`: 24 Prüfungen in Chrome (mobiler Viewport, Touch-Emulation) bestanden, u. a. Prüffälle 7, 16, 28 (Desktop-Chrome), 29, ein Arbeitspaket-Ablauf, Wegklicken, die Stapel-Option die Budget-Option einmaliger Aufgaben und das Vorziehen.
+- 198 Unit-/Speichertests zu den Prüffällen 1–5, 8–27, 29–33, 35–54 (Arbeitspakete in `tests/packages.test.ts`, Stapeln und Wegklicken in `tests/stacking-skip.test.ts`, Budget-Option in `tests/budget-option.test.ts`, Vorziehen in `tests/pull-forward.test.ts`, Dropbox-Abgleich mit simulierter Dropbox in `tests/sync-*.test.ts` und `tests/dropbox-*.test.ts`).
+- `check:offline`: 25 Prüfungen in Chrome (mobiler Viewport, Touch-Emulation) bestanden, u. a. Prüffälle 7, 16, 28 (Desktop-Chrome), 29, ein Arbeitspaket-Ablauf, Wegklicken, die Stapel-Option, die Budget-Option einmaliger Aufgaben, das Vorziehen und der Zustand ohne Dropbox-App-Key.
 - Manuelles Umsortieren (Prüffälle 6, 34) ist rein UI-seitig und nicht automatisiert getestet; es berührt keine Daten.
-- **Nicht durchgeführt:** Prüfung auf einem echten Android-Gerät (Installation als App, Offline-Start, Datei speichern/auswählen, Touch-Bedienung). Bitte vor dem Einsatz nachholen.
+- **Nicht durchgeführt:** Abgleich mit der echten Dropbox (erst nach Einrichtung eines App-Keys möglich). Prüfung auf einem echten Android-Gerät (Installation als App, Offline-Start, Datei speichern/auswählen, Touch-Bedienung). Bitte vor dem Einsatz nachholen.

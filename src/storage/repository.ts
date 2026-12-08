@@ -23,7 +23,7 @@ import {
 export const DB_NAME = 'redo';
 
 /** Version des gespeicherten Datenmodells (auch in Sicherungsdateien). */
-export const DATA_SCHEMA_VERSION = 5;
+export const DATA_SCHEMA_VERSION = 6;
 
 const STORE = {
   tasks: 'tasks',
@@ -31,9 +31,12 @@ const STORE = {
   areas: 'areas',
   completions: 'completions',
   meta: 'meta',
+  /** Gerätebezogener Abgleichsstand (Dropbox); kein Teil der Nutzerdaten und der Sicherung. */
+  sync: 'sync',
 } as const;
 
-const ALL_STORES = Object.values(STORE);
+/** Stores mit Nutzerdaten – Laden, Import und Ersetzen betreffen nur diese. */
+const ALL_STORES = [STORE.tasks, STORE.packages, STORE.areas, STORE.completions, STORE.meta];
 
 type Migration = (db: IDBDatabase, tx: IDBTransaction) => void;
 
@@ -60,6 +63,10 @@ const MIGRATIONS: Migration[] = [
   () => undefined,
   // Version 5: vorgezogene Aufgaben in den Einstellungen (Standardwert beim Laden).
   () => undefined,
+  // Version 6: eigener Store für den Dropbox-Abgleichsstand des Geräts.
+  (db) => {
+    db.createObjectStore(STORE.sync, { keyPath: 'key' });
+  },
 ];
 
 /** Ergänzt Felder, die in älteren Datenständen fehlen. */
@@ -140,6 +147,10 @@ export interface Repository {
   apply(changes: ChangeSet): Promise<void>;
   /** Ersetzt den gesamten Bestand atomar (Import). */
   replaceAll(data: AppData): Promise<void>;
+  /** Gerätebezogenen Wert des Abgleichs lesen (`undefined`, wenn nicht vorhanden). */
+  getSyncValue<T>(key: string): Promise<T | undefined>;
+  /** Gerätebezogenen Wert des Abgleichs speichern; `undefined` löscht ihn. */
+  putSyncValue<T>(key: string, value: T | undefined): Promise<void>;
   close(): void;
 }
 
@@ -198,6 +209,22 @@ export async function openRepository(
     await done;
   }
 
+  async function getSyncValue<T>(key: string): Promise<T | undefined> {
+    const tx = db.transaction(STORE.sync, 'readonly');
+    const record = await promisify(
+      tx.objectStore(STORE.sync).get(key) as IDBRequest<MetaRecord<T> | undefined>,
+    );
+    return record?.value;
+  }
+
+  async function putSyncValue<T>(key: string, value: T | undefined): Promise<void> {
+    const tx = db.transaction(STORE.sync, 'readwrite');
+    const done = transactionDone(tx);
+    if (value === undefined) tx.objectStore(STORE.sync).delete(key);
+    else tx.objectStore(STORE.sync).put({ key, value });
+    await done;
+  }
+
   async function replaceAll(data: AppData): Promise<void> {
     const tx = db.transaction(ALL_STORES, 'readwrite');
     const done = transactionDone(tx);
@@ -213,5 +240,5 @@ export async function openRepository(
     await done;
   }
 
-  return { load, apply, replaceAll, close: () => db.close() };
+  return { load, apply, replaceAll, getSyncValue, putSyncValue, close: () => db.close() };
 }

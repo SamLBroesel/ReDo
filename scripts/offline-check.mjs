@@ -283,6 +283,11 @@ try {
 
   // ---------- Export (offline) ----------
   await go('#/einstellungen');
+  check(
+    (await page.getByRole('heading', { name: 'Dropbox-Abgleich' }).isVisible()) &&
+      (await page.getByText('kein Dropbox-Zugang hinterlegt').isVisible()),
+    'Ohne App-Key: Dropbox-Abgleich als nicht verfügbar erklärt, App bleibt lokal nutzbar',
+  );
   const [download] = await Promise.all([
     page.waitForEvent('download'),
     page.getByRole('button', { name: 'Sicherung exportieren' }).click(),
