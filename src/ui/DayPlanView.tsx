@@ -2,7 +2,7 @@ import { useMemo, useState } from 'preact/hooks';
 import { actions } from '../app/store';
 import { unitId, type DayPlan, type PlannedItem } from '../domain/planner';
 import type { Area, Completion, Importance, IsoDate, Task } from '../domain/types';
-import { Icon } from './components';
+import { Icon, RedoCheckMark } from './components';
 import {
   IMPORTANCE_LABEL,
   countLabel,
@@ -59,7 +59,7 @@ function CheckButton({ task, isToday }: { task: Task; isToday: boolean }) {
         setBusy(false);
       }}
     >
-      <Icon name="check" size={24} />
+      <RedoCheckMark size={48} />
     </button>
   );
 }
@@ -237,7 +237,7 @@ function DoneItem({ entry }: { entry: DoneEntry }) {
   return (
     <li class="task task--completed">
       <span class="done-check" role="img" aria-label="erledigt">
-        <Icon name="check" size={24} />
+        <RedoCheckMark size={48} />
       </span>
       <div class="task__body">
         <span class="task__name">{completion.taskName}</span>

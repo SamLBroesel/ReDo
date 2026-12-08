@@ -611,26 +611,36 @@ a {
   flex: none;
   width: 48px;
   height: 48px;
-  border: 2.5px solid var(--redo-blue);
+  padding: 0;
+  border: 0;
   border-radius: 50%;
-  background: var(--redo-white);
-  color: transparent;
+  background: transparent;
   cursor: pointer;
-  transition:
-    background-color 120ms,
-    color 120ms;
+  transition: transform 120ms;
 }
 
-.check:hover:not(:disabled),
-.check:focus-visible {
-  color: var(--redo-blue);
+/* Zeichen im Stil des App-Icons: Kobaltblau, weißer Kreispfeil, neon-grüner Haken */
+.redo-mark {
+  display: block;
+}
+
+.redo-mark__disc {
+  fill: var(--redo-blue);
+  stroke: var(--redo-ink);
+  stroke-width: 10;
+}
+
+.redo-mark__tick {
+  stroke: var(--redo-lime);
+}
+
+.check:hover:not(:disabled) {
+  transform: scale(1.06);
 }
 
 .check:active:not(:disabled),
 .check:disabled {
-  background: var(--redo-lime);
-  border-color: var(--redo-ink);
-  color: var(--redo-ink);
+  transform: scale(0.94);
 }
 
 .check:focus-visible {
@@ -1665,10 +1675,9 @@ select:focus-visible {
   flex: none;
   width: 48px;
   height: 48px;
-  border: 2.5px solid #9aa3b8;
   border-radius: 50%;
-  background: #dfe3ec;
-  color: var(--color-text-muted);
+  /* ausgegraute Variante des Erledigt-Zeichens, Haken bleibt erkennbar */
+  opacity: 0.55;
 }
 
 .chip--done {

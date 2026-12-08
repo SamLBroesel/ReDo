@@ -45,6 +45,47 @@ export function Icon({ name, size = 22 }: { name: IconName; size?: number }) {
   );
 }
 
+/**
+ * Erledigt-Zeichen im Stil des App-Icons: Kobaltblaue Kachel, weißer Kreispfeil
+ * (Wiederholung) und neon-grüner Haken. Geometrie aus branding/app-icon.svg.
+ */
+export function RedoCheckMark({ size = 48 }: { size?: number }) {
+  return (
+    <svg
+      class="redo-mark"
+      width={size}
+      height={size}
+      viewBox="0 0 512 512"
+      aria-hidden="true"
+      focusable="false"
+    >
+      <circle cx="256" cy="256" r="244" class="redo-mark__disc" />
+      <path
+        d="M379 352A154 154 0 1 1 379 160"
+        fill="none"
+        stroke="#fff"
+        stroke-width="42"
+        stroke-linecap="round"
+      />
+      <path
+        d="M345 163L404 190L400 125Z"
+        fill="#fff"
+        stroke="#fff"
+        stroke-width="12"
+        stroke-linejoin="round"
+      />
+      <path
+        d="M194 260L240 306L322 218"
+        fill="none"
+        class="redo-mark__tick"
+        stroke-width="40"
+        stroke-linecap="round"
+        stroke-linejoin="round"
+      />
+    </svg>
+  );
+}
+
 interface DialogProps {
   open: boolean;
   title: string;
