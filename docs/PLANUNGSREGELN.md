@@ -185,3 +185,17 @@ Anschließend die Tagesplanung und beide möglichen Vorschauansichten anhand der
 **Bestätigt:** Beim Löschen einer Aufgabe bleibt ihr tatsächlicher Erledigungsverlauf erhalten. Die aktive Aufgabe und ihre Wiederholung werden nicht weiter geplant. Bereits erfasste Erledigungen bleiben jedoch mit ihren historischen Minuten in Statistik und verbrauchtem Budget enthalten, einschließlich des heutigen Tages.
 
 Löschen ist keine Rücknahme früherer Erledigungen. Die Datenhaltung muss Statistik und Budget auch dann zuverlässig berechnen, wenn die zugehörige aktive Aufgabe nicht mehr vorhanden ist. Die konkrete technische Umsetzung, etwa ein Löschstatus oder unabhängige Verlaufseinträge, ist nicht vorgeschrieben.
+
+## 13. Arbeitspakete
+
+**Bestätigt (8. Dezember 2026):** Aufgaben, die nur gemeinsam sinnvoll sind, können zu einem Arbeitspaket zusammengefasst werden – etwa „Fenster putzen“, „Fensterbrett abwischen“ und „Fensterrahmen putzen“.
+
+- **Gemeinsame Planung:** Fälligkeit, Basis-Wichtigkeit und Wiederholung gehören zum Paket. Die Aufgaben eines Pakets haben keinen eigenen Rhythmus. Die Priorität nach §5 wird für das Paket berechnet.
+- **Einzeln abhaken:** Jede Aufgabe behält ihre eigene geschätzte Dauer und wird einzeln abgehakt. Erledigung, festgehaltene Minuten, Budgetverbrauch und Statistik entstehen je Aufgabe am tatsächlichen Erledigungstag.
+- **Neue Runde erst nach allen Aufgaben:** Solange noch eine Aufgabe des Pakets offen ist, bleibt das Paket mit seiner bisherigen Fälligkeit offen; erledigte Aufgaben erscheinen bis dahin nicht erneut. Mit der letzten Aufgabe beginnt die nächste Runde – bei Intervallen ab dem Tag dieser letzten Erledigung, bei Wochentagsregeln nach §3 und §10 – und alle Aufgaben sind wieder offen. Auch für Pakete gibt es höchstens eine offene Runde; verpasste Termine erzeugen keine weiteren.
+- **Zeitbudget ganz oder gar nicht:** Ein wiederkehrendes Paket wird mit der Summe seiner noch offenen Aufgaben eingeplant oder gar nicht. Passt es nicht, erscheint es unter „Weitere fällige Aufgaben“ und die Auswahl sucht passende kürzere Einheiten (§6). Eine automatische Teilung findet nicht statt.
+- **Einmalige Pakete:** Ein Paket ohne Rhythmus folgt §4: Es erscheint ab Fälligkeit zusätzlich, verbraucht kein Budget, auch nicht bei vorzeitiger Erledigung, und ist abgeschlossen, wenn alle Aufgaben erledigt sind.
+- **Vorschau:** Mit Erledigungsannahme gilt eine eingeplante Paketrunde am Tag ihrer Einplanung als vollständig erledigt (nur simuliert). Ohne Erledigungsannahme erscheint das offene Paket höchstens einmal je Tagesplan.
+- **Rückgängig:** Wie §11, je Aufgabe. Wird die rundenabschließende Aufgabe zurückgenommen, gilt wieder die vorherige Paketfälligkeit; die anderen Aufgaben bleiben in der laufenden Runde erledigt.
+
+Umsetzungsdetails, die nicht ausdrücklich bestätigt sind (Auflösen eines Pakets, Herausnehmen oder Löschen einzelner Aufgaben, leere Pakete), stehen in IMPLEMENTIERUNGSANNAHMEN.md (A19–A25).

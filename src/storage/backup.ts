@@ -11,6 +11,7 @@ import {
   type Recurrence,
   type Settings,
   type Task,
+  type WorkPackage,
 } from '../domain/types';
 import { DATA_SCHEMA_VERSION } from './repository';
 
@@ -34,6 +35,7 @@ export interface BackupFile {
 export interface BackupSummary {
   exportedAt: string;
   tasks: number;
+  packages: number;
   openTasks: number;
   areas: number;
   completions: number;
@@ -119,6 +121,10 @@ function readTask(value: unknown, index: number, c: Checker): Task | null {
     c.check(isIsoDate(value.dueDate), `${where}: ungültige Fälligkeit.`),
     c.check(typeof value.done === 'boolean', `${where}: ungültiger Erledigt-Status.`),
     c.check(
+      value.packageId === null || isNonEmptyString(value.packageId),
+      `${where}: ungültiges Arbeitspaket.`,
+    ),
+    c.check(
       isTimestamp(value.createdAt) && isTimestamp(value.updatedAt),
       `${where}: ungültige Zeitstempel.`,
     ),
@@ -126,7 +132,7 @@ function readTask(value: unknown, index: number, c: Checker): Task | null {
   ].every(Boolean);
   if (!ok || !recurrence) return null;
   c.check(
-    !(value.done === true && recurrence.kind !== 'once'),
+    !(value.done === true && value.packageId === null && recurrence.kind !== 'once'),
     `${where}: Nur einmalige Aufgaben können erledigt sein.`,
   );
   return {
@@ -135,6 +141,43 @@ function readTask(value: unknown, index: number, c: Checker): Task | null {
     areaId: value.areaId as string | null,
     durationMinutes: value.durationMinutes as number,
     importance: value.importance as Task['importance'],
+    recurrence,
+    dueDate: value.dueDate as string,
+    done: value.done as boolean,
+    packageId: value.packageId as string | null,
+    createdAt: value.createdAt as string,
+    updatedAt: value.updatedAt as string,
+  };
+}
+
+function readPackage(value: unknown, index: number, c: Checker): WorkPackage | null {
+  const where = `Arbeitspaket ${index + 1}`;
+  if (!c.check(isObject(value), `${where}: ungültiger Eintrag.`) || !isObject(value)) return null;
+  const recurrence = readRecurrence(value.recurrence, where, c);
+  const ok = [
+    c.check(isNonEmptyString(value.id), `${where}: ID fehlt.`),
+    c.check(isNonEmptyString(value.name), `${where}: Name fehlt.`),
+    c.check(
+      IMPORTANCES.includes(value.importance as WorkPackage['importance']),
+      `${where}: ungültige Wichtigkeit.`,
+    ),
+    c.check(isIsoDate(value.dueDate), `${where}: ungültige Fälligkeit.`),
+    c.check(typeof value.done === 'boolean', `${where}: ungültiger Erledigt-Status.`),
+    c.check(
+      isTimestamp(value.createdAt) && isTimestamp(value.updatedAt),
+      `${where}: ungültige Zeitstempel.`,
+    ),
+    recurrence !== null,
+  ].every(Boolean);
+  if (!ok || !recurrence) return null;
+  c.check(
+    !(value.done === true && recurrence.kind !== 'once'),
+    `${where}: Nur einmalige Arbeitspakete können abgeschlossen sein.`,
+  );
+  return {
+    id: value.id as string,
+    name: value.name as string,
+    importance: value.importance as WorkPackage['importance'],
     recurrence,
     dueDate: value.dueDate as string,
     done: value.done as boolean,
@@ -169,6 +212,19 @@ function readCompletion(value: unknown, index: number, c: Checker): Completion |
     c.check(isString(value.taskName), `${where}: Name fehlt.`),
     c.check(isIsoDate(value.previousDueDate), `${where}: ungültige vorherige Fälligkeit.`),
     c.check(typeof value.previousDone === 'boolean', `${where}: vorheriger Status fehlt.`),
+    c.check(
+      value.packageId === null || isNonEmptyString(value.packageId),
+      `${where}: ungültiges Arbeitspaket.`,
+    ),
+    c.check(typeof value.completedPackageRound === 'boolean', `${where}: Paketrunde fehlt.`),
+    c.check(
+      value.previousPackageDueDate === null || isIsoDate(value.previousPackageDueDate),
+      `${where}: ungültige vorherige Paketfälligkeit.`,
+    ),
+    c.check(
+      value.previousPackageDone === null || typeof value.previousPackageDone === 'boolean',
+      `${where}: ungültiger vorheriger Paketstatus.`,
+    ),
   ].every(Boolean);
   if (!ok) return null;
   return {
@@ -181,6 +237,10 @@ function readCompletion(value: unknown, index: number, c: Checker): Completion |
     taskName: value.taskName as string,
     previousDueDate: value.previousDueDate as string,
     previousDone: value.previousDone as boolean,
+    packageId: value.packageId as string | null,
+    completedPackageRound: value.completedPackageRound as boolean,
+    previousPackageDueDate: value.previousPackageDueDate as string | null,
+    previousPackageDone: value.previousPackageDone as boolean | null,
   };
 }
 
@@ -224,11 +284,35 @@ function checkUniqueIds(items: { id: string }[], label: string, c: Checker): voi
 }
 
 /**
- * Migriert ältere Sicherungsformate auf die aktuelle Version.
- * Bisher gibt es nur Version 1; neue Versionen hier schrittweise ergänzen.
+ * Migriert ältere Sicherungsformate schrittweise auf die aktuelle Version.
+ * Unbekannte Strukturen bleiben unverändert und fallen danach in der Prüfung auf.
  */
-function migrateBackupData(_formatVersion: number, data: unknown): unknown {
-  return data;
+function migrateBackupData(formatVersion: number, data: unknown): unknown {
+  let current = data;
+  if (formatVersion < 2 && isObject(current)) {
+    // Format 1 → 2: Arbeitspakete
+    current = {
+      ...current,
+      packages: [],
+      tasks: Array.isArray(current.tasks)
+        ? current.tasks.map((task) => (isObject(task) ? { packageId: null, ...task } : task))
+        : current.tasks,
+      completions: Array.isArray(current.completions)
+        ? current.completions.map((completion) =>
+            isObject(completion)
+              ? {
+                  packageId: null,
+                  completedPackageRound: false,
+                  previousPackageDueDate: null,
+                  previousPackageDone: null,
+                  ...completion,
+                }
+              : completion,
+          )
+        : current.completions,
+    };
+  }
+  return current;
 }
 
 /** Prüft eine Sicherungsdatei vollständig, ohne etwas zu verändern. */
@@ -258,11 +342,12 @@ export function parseBackup(text: string): ParseResult {
 
   const c = new Checker();
   if (!isObject(data)) return { ok: false, errors: ['Die Sicherung enthält keine Daten.'] };
-  const arrays = ['tasks', 'areas', 'completions'] as const;
+  const arrays = ['tasks', 'packages', 'areas', 'completions'] as const;
   for (const key of arrays) c.check(Array.isArray(data[key]), `Liste „${key}“ fehlt.`);
   if (c.errors.length > 0) return { ok: false, errors: c.errors };
 
   const tasks = (data.tasks as unknown[]).map((value, index) => readTask(value, index, c));
+  const packages = (data.packages as unknown[]).map((value, index) => readPackage(value, index, c));
   const areas = (data.areas as unknown[]).map((value, index) => readArea(value, index, c));
   const completions = (data.completions as unknown[]).map((value, index) =>
     readCompletion(value, index, c),
@@ -273,9 +358,11 @@ export function parseBackup(text: string): ParseResult {
   if (c.errors.length > 0 || !budget || !settings) return { ok: false, errors: c.errors };
 
   const validTasks = tasks as Task[];
+  const validPackages = packages as WorkPackage[];
   const validAreas = areas as Area[];
   const validCompletions = completions as Completion[];
   checkUniqueIds(validTasks, 'Aufgaben', c);
+  checkUniqueIds(validPackages, 'Arbeitspakete', c);
   checkUniqueIds(validAreas, 'Bereiche', c);
   checkUniqueIds(validCompletions, 'Erledigungen', c);
   const areaIds = new Set(validAreas.map((area) => area.id));
@@ -285,12 +372,28 @@ export function parseBackup(text: string): ParseResult {
       `Aufgabe „${task.name}“ verweist auf einen fehlenden Bereich.`,
     ),
   );
+  const packageIds = new Set(validPackages.map((workPackage) => workPackage.id));
+  validTasks.forEach((task) =>
+    c.check(
+      task.packageId === null || packageIds.has(task.packageId),
+      `Aufgabe „${task.name}“ verweist auf ein fehlendes Arbeitspaket.`,
+    ),
+  );
+  validPackages
+    .filter((workPackage) => workPackage.done)
+    .forEach((workPackage) =>
+      c.check(
+        validTasks.every((task) => task.packageId !== workPackage.id || task.done),
+        `Arbeitspaket „${workPackage.name}“ ist abgeschlossen, enthält aber offene Aufgaben.`,
+      ),
+    );
   // Erledigungen dürfen auf gelöschte Aufgaben verweisen – deren Verlauf bleibt erhalten.
 
   if (c.errors.length > 0) return { ok: false, errors: c.errors };
 
   const result: AppData = {
     tasks: validTasks,
+    packages: validPackages,
     areas: validAreas,
     completions: validCompletions,
     budget,
@@ -302,6 +405,7 @@ export function parseBackup(text: string): ParseResult {
     summary: {
       exportedAt,
       tasks: validTasks.length,
+      packages: validPackages.length,
       openTasks: validTasks.filter((task) => !task.done).length,
       areas: validAreas.length,
       completions: validCompletions.length,

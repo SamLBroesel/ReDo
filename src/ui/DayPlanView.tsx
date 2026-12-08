@@ -1,80 +1,158 @@
 import { useMemo, useState } from 'preact/hooks';
 import { actions } from '../app/store';
-import type { DayPlan, PlannedTask } from '../domain/planner';
-import type { Area, IsoDate } from '../domain/types';
+import type { DayPlan, PlannedItem } from '../domain/planner';
+import type { Area, Importance, IsoDate, Task } from '../domain/types';
 import { Icon } from './components';
-import { IMPORTANCE_LABEL, dueLabel, minutesLabel, recurrenceLabel } from './format';
+import { IMPORTANCE_LABEL, countLabel, dueLabel, minutesLabel, recurrenceLabel } from './format';
 
-interface TaskRowProps {
-  planned: PlannedTask;
-  day: IsoDate;
-  isToday: boolean;
-  areaName: string | null;
-  reorder?: { onUp?: () => void; onDown?: () => void };
+interface Reorder {
+  label: string;
+  onUp?: () => void;
+  onDown?: () => void;
 }
 
-function TaskRow({ planned, day, isToday, areaName, reorder }: TaskRowProps) {
-  const { task } = planned;
-  const [busy, setBusy] = useState(false);
-  const label = isToday ? `„${task.name}“ erledigen` : `„${task.name}“ schon heute erledigen`;
-  const complete = async () => {
-    setBusy(true);
-    await actions.completeTask(task.id);
-    setBusy(false);
-  };
+function ReorderButtons({ reorder }: { reorder: Reorder }) {
   return (
-    <li class={`task${planned.overdue ? ' task--overdue' : ''}`}>
+    <div class="reorder">
       <button
         type="button"
-        class="check"
-        aria-label={label}
-        title={label}
-        disabled={busy}
-        onClick={complete}
+        class="icon-button"
+        aria-label={`„${reorder.label}“ nach oben`}
+        disabled={!reorder.onUp}
+        onClick={reorder.onUp}
       >
-        <Icon name="check" size={24} />
+        <Icon name="up" />
       </button>
+      <button
+        type="button"
+        class="icon-button"
+        aria-label={`„${reorder.label}“ nach unten`}
+        disabled={!reorder.onDown}
+        onClick={reorder.onDown}
+      >
+        <Icon name="down" />
+      </button>
+    </div>
+  );
+}
+
+function CheckButton({ task, isToday }: { task: Task; isToday: boolean }) {
+  const [busy, setBusy] = useState(false);
+  const label = isToday ? `„${task.name}“ erledigen` : `„${task.name}“ schon heute erledigen`;
+  return (
+    <button
+      type="button"
+      class="check"
+      aria-label={label}
+      title={label}
+      disabled={busy}
+      onClick={async () => {
+        setBusy(true);
+        await actions.completeTask(task.id);
+        setBusy(false);
+      }}
+    >
+      <Icon name="check" size={24} />
+    </button>
+  );
+}
+
+function ImportanceChip({ importance }: { importance: Importance }) {
+  if (importance === 'normal') return null;
+  return <span class={`chip chip--${importance}`}>{IMPORTANCE_LABEL[importance]}</span>;
+}
+
+function OverdueChip({ item, day }: { item: PlannedItem; day: IsoDate }) {
+  if (!item.overdue) return null;
+  return (
+    <span class="chip chip--overdue">
+      <Icon name="warn" size={14} /> {dueLabel(item.dueDate, day)}
+    </span>
+  );
+}
+
+interface ItemProps {
+  item: PlannedItem;
+  day: IsoDate;
+  isToday: boolean;
+  areaName: (task: Task) => string | null;
+  reorder?: Reorder;
+}
+
+function TaskItem({ item, day, isToday, areaName, reorder }: ItemProps) {
+  if (item.kind !== 'task') return null;
+  const { task } = item;
+  const area = areaName(task);
+  return (
+    <li class={`task${item.overdue ? ' task--overdue' : ''}`}>
+      <CheckButton task={task} isToday={isToday} />
       <div class="task__body">
         <span class="task__name">{task.name}</span>
         <span class="task__meta">
           <span class="chip chip--time">{minutesLabel(task.durationMinutes)}</span>
-          {areaName && <span class="chip">{areaName}</span>}
-          {task.importance !== 'normal' && (
-            <span class={`chip chip--${task.importance}`}>{IMPORTANCE_LABEL[task.importance]}</span>
-          )}
-          {planned.overdue && (
-            <span class="chip chip--overdue">
-              <Icon name="warn" size={14} /> {dueLabel(planned.dueDate, day)}
-            </span>
-          )}
+          {area && <span class="chip">{area}</span>}
+          <ImportanceChip importance={task.importance} />
+          <OverdueChip item={item} day={day} />
         </span>
         <span class="task__recurrence">{recurrenceLabel(task.recurrence)}</span>
       </div>
-      {reorder && (
-        <div class="reorder">
-          <button
-            type="button"
-            class="icon-button"
-            aria-label={`„${task.name}“ nach oben`}
-            disabled={!reorder.onUp}
-            onClick={reorder.onUp}
-          >
-            <Icon name="up" />
-          </button>
-          <button
-            type="button"
-            class="icon-button"
-            aria-label={`„${task.name}“ nach unten`}
-            disabled={!reorder.onDown}
-            onClick={reorder.onDown}
-          >
-            <Icon name="down" />
-          </button>
-        </div>
-      )}
+      {reorder && <ReorderButtons reorder={reorder} />}
     </li>
   );
 }
+
+/** Arbeitspaket: gemeinsamer Kopf, darunter die offenen Aufgaben einzeln abhakbar. */
+function PackageItem({ item, day, isToday, areaName, reorder }: ItemProps) {
+  if (item.kind !== 'package') return null;
+  const { package: workPackage, members, totalMembers } = item;
+  const doneCount = totalMembers - members.length;
+  return (
+    <li class={`package${item.overdue ? ' package--overdue' : ''}`}>
+      <div class="package__header">
+        <span class="package__badge">Arbeitspaket</span>
+        <div class="task__body">
+          <span class="package__name">{workPackage.name}</span>
+          <span class="task__meta">
+            <span class="chip chip--time">{minutesLabel(item.durationMinutes)}</span>
+            <span class="chip">
+              {doneCount > 0
+                ? `${doneCount} von ${totalMembers} erledigt`
+                : countLabel(totalMembers, 'Aufgabe', 'Aufgaben')}
+            </span>
+            <ImportanceChip importance={workPackage.importance} />
+            <OverdueChip item={item} day={day} />
+          </span>
+          <span class="task__recurrence">{recurrenceLabel(workPackage.recurrence)}</span>
+        </div>
+        {reorder && <ReorderButtons reorder={reorder} />}
+      </div>
+      <ul class="package__members">
+        {members.map((task) => {
+          const area = areaName(task);
+          return (
+            <li key={task.id} class="package__member">
+              <CheckButton task={task} isToday={isToday} />
+              <div class="task__body">
+                <span class="task__name">{task.name}</span>
+                <span class="task__meta">
+                  <span class="chip chip--time">{minutesLabel(task.durationMinutes)}</span>
+                  {area && <span class="chip">{area}</span>}
+                </span>
+              </div>
+            </li>
+          );
+        })}
+      </ul>
+    </li>
+  );
+}
+
+function Item(props: ItemProps) {
+  return props.item.kind === 'task' ? <TaskItem {...props} /> : <PackageItem {...props} />;
+}
+
+const itemLabel = (item: PlannedItem) =>
+  item.kind === 'task' ? item.task.name : item.package.name;
 
 interface DayPlanViewProps {
   plan: DayPlan;
@@ -86,31 +164,30 @@ interface DayPlanViewProps {
 
 /**
  * Darstellung eines Tagesplans: Budgetübersicht, budgetierte wiederkehrende
- * Aufgaben, zusätzliche einmalige Aufgaben und aufklappbare „Weitere fällige Aufgaben“.
+ * Aufgaben und Pakete, zusätzliche einmalige Einheiten und aufklappbare
+ * „Weitere fällige Aufgaben“.
  */
 export function DayPlanView({ plan, today, areas, allowReorder }: DayPlanViewProps) {
   const isToday = plan.day === today;
   const areaNames = useMemo(() => new Map(areas.map((area) => [area.id, area.name])), [areas]);
-  const areaName = (planned: PlannedTask) =>
-    planned.task.areaId ? (areaNames.get(planned.task.areaId) ?? null) : null;
+  const areaName = (task: Task) => (task.areaId ? (areaNames.get(task.areaId) ?? null) : null);
 
   // Persönliche Reihenfolge: nur für die aktuelle Ansicht, nicht gespeichert.
   // Ändert sich die automatische Auswahl, gilt wieder die berechnete Reihenfolge.
-  const planKey = plan.day + '|' + plan.budgeted.map((item) => item.task.id).join(',');
+  const planKey = plan.day + '|' + plan.budgeted.map((item) => item.id).join(',');
   const [order, setOrder] = useState<{ key: string; ids: string[] } | null>(null);
   const [reordering, setReordering] = useState(false);
   const budgeted =
     order && order.key === planKey
       ? order.ids
-          .map((id) => plan.budgeted.find((item) => item.task.id === id))
-          .filter((item): item is PlannedTask => item !== undefined)
+          .map((id) => plan.budgeted.find((item) => item.id === id))
+          .filter((item): item is PlannedItem => item !== undefined)
       : plan.budgeted;
   const move = (index: number, delta: number) => {
-    const ids = budgeted.map((item) => item.task.id);
-    const target = index + delta;
+    const ids = budgeted.map((item) => item.id);
     const [moved] = ids.splice(index, 1);
     if (moved === undefined) return;
-    ids.splice(target, 0, moved);
+    ids.splice(index + delta, 0, moved);
     setOrder({ key: planKey, ids });
   };
 
@@ -186,16 +263,17 @@ export function DayPlanView({ plan, today, areas, allowReorder }: DayPlanViewPro
             </p>
           ) : (
             <ul class="task-list">
-              {budgeted.map((planned, index) => (
-                <TaskRow
-                  key={planned.task.id}
-                  planned={planned}
+              {budgeted.map((item, index) => (
+                <Item
+                  key={item.id}
+                  item={item}
                   day={plan.day}
                   isToday={isToday}
-                  areaName={areaName(planned)}
+                  areaName={areaName}
                   reorder={
                     allowReorder && reordering
                       ? {
+                          label: itemLabel(item),
                           onUp: index > 0 ? () => move(index, -1) : undefined,
                           onDown: index < budgeted.length - 1 ? () => move(index, 1) : undefined,
                         }
@@ -216,13 +294,13 @@ export function DayPlanView({ plan, today, areas, allowReorder }: DayPlanViewPro
           </header>
           <p class="section__note">Zählen nicht zum Zeitbudget.</p>
           <ul class="task-list">
-            {plan.oneTime.map((planned) => (
-              <TaskRow
-                key={planned.task.id}
-                planned={planned}
+            {plan.oneTime.map((item) => (
+              <Item
+                key={item.id}
+                item={item}
                 day={plan.day}
                 isToday={isToday}
-                areaName={areaName(planned)}
+                areaName={areaName}
               />
             ))}
           </ul>
@@ -241,13 +319,13 @@ export function DayPlanView({ plan, today, areas, allowReorder }: DayPlanViewPro
             heute.
           </p>
           <ul class="task-list">
-            {plan.furtherDue.map((planned) => (
-              <TaskRow
-                key={planned.task.id}
-                planned={planned}
+            {plan.furtherDue.map((item) => (
+              <Item
+                key={item.id}
+                item={item}
                 day={plan.day}
                 isToday={isToday}
-                areaName={areaName(planned)}
+                areaName={areaName}
               />
             ))}
           </ul>

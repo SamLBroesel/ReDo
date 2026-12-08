@@ -3,6 +3,10 @@ import {
   DomainError,
   completeTask,
   createArea,
+  createPackage,
+  deletePackage,
+  updatePackage,
+  type PackageInput,
   createTask,
   deleteArea,
   deleteTask,
@@ -160,8 +164,21 @@ function run(
 export const actions = {
   createTask: (input: TaskInput) => run((data) => createTask(data, input, context)),
   updateTask: (taskId: string, input: TaskInput) =>
-    run((data) => updateTask(data, taskId, input, context)),
-  deleteTask: (taskId: string) => run((data) => deleteTask(data, taskId)),
+    run((data) => updateTask(data, taskId, input, context, localToday())),
+  deleteTask: (taskId: string) => run((data) => deleteTask(data, taskId, context, localToday())),
+
+  createPackage: async (input: PackageInput): Promise<string | null> => {
+    let packageId: string | null = null;
+    const ok = await run((data) => {
+      const result = createPackage(data, input, context);
+      packageId = result.package.id;
+      return result;
+    });
+    return ok ? packageId : null;
+  },
+  updatePackage: (packageId: string, input: PackageInput) =>
+    run((data) => updatePackage(data, packageId, input, context)),
+  deletePackage: (packageId: string) => run((data) => deletePackage(data, packageId, context)),
 
   /** Tatsächliche Erledigung heute – auch aus einer zukünftigen Tagesansicht. */
   completeTask: (taskId: string) => {

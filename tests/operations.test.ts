@@ -20,6 +20,7 @@ import { FRIDAY, TUESDAY, WEDNESDAY, makeData, makeTask, testContext } from './h
 const baseInput: TaskInput = {
   name: 'Müll rausbringen',
   areaId: null,
+  packageId: null,
   durationMinutes: 5,
   importance: 'normal',
   recurrence: { kind: 'weekdays', days: [4, 1] },
@@ -132,6 +133,7 @@ describe('Erledigen und Verlauf', () => {
       id,
       { ...baseInput, durationMinutes: 20, recurrence: task.recurrence, dueDate: task.dueDate },
       ctx,
+      TUESDAY,
     ).data;
     expect(consumedMinutes(data.completions, TUESDAY)).toBe(15);
     data = completeTask(data, id, WEDNESDAY, ctx).data;
@@ -146,7 +148,7 @@ describe('Erledigen und Verlauf', () => {
       recurrence: { kind: 'interval', every: 1, unit: 'day' },
     });
     let data = completeTask(makeData({ tasks: [task] }), task.id, TUESDAY, ctx).data;
-    data = deleteTask(data, task.id).data;
+    data = deleteTask(data, task.id, ctx, TUESDAY).data;
     expect(data.tasks).toEqual([]);
     expect(data.completions).toHaveLength(1);
     const plan = planToday(data, TUESDAY);

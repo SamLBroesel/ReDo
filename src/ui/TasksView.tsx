@@ -1,32 +1,65 @@
 import { useMemo, useState } from 'preact/hooks';
 import { actions, type AppState } from '../app/store';
 import { formatRelativeDay } from '../domain/dates';
-import type { Area, Task } from '../domain/types';
+import { packageMembers } from '../domain/planner';
+import type { Area, IsoDate, Task, WorkPackage } from '../domain/types';
 import { ConfirmDialog, Dialog, EmptyState, Icon } from './components';
 import { IMPORTANCE_LABEL, countLabel, dueLabel, minutesLabel, recurrenceLabel } from './format';
+import { PackageForm } from './PackageForm';
 import { TaskForm } from './TaskForm';
 
 type Filter = { kind: 'all' } | { kind: 'none' } | { kind: 'area'; areaId: string };
+
+function nextLabelFor(dueDate: IsoDate, today: IsoDate): string {
+  return dueDate <= today
+    ? dueLabel(dueDate, today)
+    : `Als Nächstes: ${formatRelativeDay(dueDate, today)}`;
+}
+
+function ItemActions({
+  name,
+  onEdit,
+  onDelete,
+}: {
+  name: string;
+  onEdit?: () => void;
+  onDelete: () => void;
+}) {
+  return (
+    <div class="task__actions">
+      {onEdit && (
+        <button
+          type="button"
+          class="icon-button"
+          aria-label={`„${name}“ bearbeiten`}
+          onClick={onEdit}
+        >
+          <Icon name="edit" />
+        </button>
+      )}
+      <button type="button" class="icon-button" aria-label={`„${name}“ löschen`} onClick={onDelete}>
+        <Icon name="trash" />
+      </button>
+    </div>
+  );
+}
 
 function TaskCard({
   task,
   areaName,
   today,
+  inPackage,
   onEdit,
   onDelete,
 }: {
   task: Task;
   areaName: string | null;
   today: string;
+  inPackage?: boolean;
   onEdit?: () => void;
   onDelete: () => void;
 }) {
-  const overdue = !task.done && task.dueDate < today;
-  const nextLabel = task.done
-    ? 'Erledigt'
-    : task.dueDate <= today
-      ? dueLabel(task.dueDate, today)
-      : `Als Nächstes: ${formatRelativeDay(task.dueDate, today)}`;
+  const overdue = !inPackage && !task.done && task.dueDate < today;
   return (
     <li class={`task task--manage${task.done ? ' task--done' : ''}`}>
       {task.done && (
@@ -39,35 +72,104 @@ function TaskCard({
         <span class="task__meta">
           <span class="chip chip--time">{minutesLabel(task.durationMinutes)}</span>
           {areaName && <span class="chip">{areaName}</span>}
-          {task.importance !== 'normal' && (
+          {!inPackage && task.importance !== 'normal' && (
             <span class={`chip chip--${task.importance}`}>{IMPORTANCE_LABEL[task.importance]}</span>
           )}
-          <span class={`chip${overdue ? ' chip--overdue' : ''}`}>
-            {overdue && <Icon name="warn" size={14} />} {nextLabel}
-          </span>
+          {inPackage ? (
+            task.done && <span class="chip">in dieser Runde erledigt</span>
+          ) : (
+            <span class={`chip${overdue ? ' chip--overdue' : ''}`}>
+              {overdue && <Icon name="warn" size={14} />}{' '}
+              {task.done ? 'Erledigt' : nextLabelFor(task.dueDate, today)}
+            </span>
+          )}
         </span>
-        <span class="task__recurrence">{recurrenceLabel(task.recurrence)}</span>
+        {!inPackage && <span class="task__recurrence">{recurrenceLabel(task.recurrence)}</span>}
       </div>
-      <div class="task__actions">
-        {onEdit && (
-          <button
-            type="button"
-            class="icon-button"
-            aria-label={`„${task.name}“ bearbeiten`}
-            onClick={onEdit}
-          >
-            <Icon name="edit" />
-          </button>
-        )}
+      <ItemActions name={task.name} onEdit={onEdit} onDelete={onDelete} />
+    </li>
+  );
+}
+
+function PackageCard({
+  workPackage,
+  members,
+  allMembers,
+  today,
+  areaName,
+  onAddTask,
+  onEdit,
+  onDelete,
+  onEditTask,
+  onDeleteTask,
+}: {
+  workPackage: WorkPackage;
+  members: Task[];
+  allMembers: Task[];
+  today: string;
+  areaName: (task: Task) => string | null;
+  onAddTask?: () => void;
+  onEdit?: () => void;
+  onDelete: () => void;
+  onEditTask: (task: Task) => void;
+  onDeleteTask: (task: Task) => void;
+}) {
+  const overdue = !workPackage.done && workPackage.dueDate < today;
+  const total = allMembers.reduce((sum, task) => sum + task.durationMinutes, 0);
+  const doneCount = allMembers.filter((task) => task.done).length;
+  return (
+    <li class={`package package--manage${workPackage.done ? ' task--done' : ''}`}>
+      <div class="package__header">
+        <span class="package__badge">Arbeitspaket</span>
+        <div class="task__body">
+          <span class="package__name">{workPackage.name}</span>
+          <span class="task__meta">
+            <span class="chip chip--time">{minutesLabel(total)}</span>
+            <span class="chip">
+              {doneCount > 0 && !workPackage.done
+                ? `${doneCount} von ${allMembers.length} erledigt`
+                : countLabel(allMembers.length, 'Aufgabe', 'Aufgaben')}
+            </span>
+            {workPackage.importance !== 'normal' && (
+              <span class={`chip chip--${workPackage.importance}`}>
+                {IMPORTANCE_LABEL[workPackage.importance]}
+              </span>
+            )}
+            <span class={`chip${overdue ? ' chip--overdue' : ''}`}>
+              {overdue && <Icon name="warn" size={14} />}{' '}
+              {workPackage.done ? 'Abgeschlossen' : nextLabelFor(workPackage.dueDate, today)}
+            </span>
+          </span>
+          <span class="task__recurrence">{recurrenceLabel(workPackage.recurrence)}</span>
+        </div>
+        <ItemActions name={workPackage.name} onEdit={onEdit} onDelete={onDelete} />
+      </div>
+      {allMembers.length === 0 ? (
+        <p class="package__empty">Noch keine Aufgaben. Ein leeres Paket wird nicht eingeplant.</p>
+      ) : (
+        <ul class="package__members package__members--manage">
+          {members.map((task) => (
+            <TaskCard
+              key={task.id}
+              task={task}
+              today={today}
+              inPackage
+              areaName={areaName(task)}
+              onEdit={workPackage.done ? undefined : () => onEditTask(task)}
+              onDelete={() => onDeleteTask(task)}
+            />
+          ))}
+        </ul>
+      )}
+      {onAddTask && (
         <button
           type="button"
-          class="icon-button"
-          aria-label={`„${task.name}“ löschen`}
-          onClick={onDelete}
+          class="button button--small button--ghost package__add"
+          onClick={onAddTask}
         >
-          <Icon name="trash" />
+          <Icon name="plus" size={18} /> Aufgabe zum Paket hinzufügen
         </button>
-      </div>
+      )}
     </li>
   );
 }
@@ -198,58 +300,93 @@ export function TasksView({ state, creating }: { state: AppState; creating: bool
   const { data, today } = state;
   const [filter, setFilter] = useState<Filter>({ kind: 'all' });
   const [editing, setEditing] = useState<Task | null>(null);
+  const [addingToPackage, setAddingToPackage] = useState<string | null>(null);
   const [deleting, setDeleting] = useState<Task | null>(null);
+  const [packageForm, setPackageForm] = useState<{ workPackage: WorkPackage | null } | null>(null);
+  const [deletingPackage, setDeletingPackage] = useState<WorkPackage | null>(null);
   const [managingAreas, setManagingAreas] = useState(false);
-  const formOpen = creating || editing !== null;
+  const formOpen = creating || editing !== null || addingToPackage !== null;
 
   const areaNames = useMemo(
     () => new Map(data.areas.map((area) => [area.id, area.name])),
     [data.areas],
   );
+  const areaName = (task: Task) => (task.areaId ? (areaNames.get(task.areaId) ?? null) : null);
   const sortedAreas = useMemo(
     () => [...data.areas].sort((a, b) => a.name.localeCompare(b.name, 'de')),
     [data.areas],
   );
-  const visible = data.tasks
-    .filter((task) =>
-      filter.kind === 'all'
-        ? true
-        : filter.kind === 'none'
-          ? task.areaId === null
-          : task.areaId === filter.areaId,
-    )
-    .sort((a, b) =>
-      a.dueDate !== b.dueDate
-        ? a.dueDate < b.dueDate
-          ? -1
-          : 1
-        : a.name.localeCompare(b.name, 'de'),
-    );
-  const open = visible.filter((task) => !task.done);
-  const done = visible.filter((task) => task.done);
+  const matches = (task: Task) =>
+    filter.kind === 'all'
+      ? true
+      : filter.kind === 'none'
+        ? task.areaId === null
+        : task.areaId === filter.areaId;
+  const byDueThenName = <T extends { dueDate: string; name: string }>(a: T, b: T) =>
+    a.dueDate !== b.dueDate ? (a.dueDate < b.dueDate ? -1 : 1) : a.name.localeCompare(b.name, 'de');
+
+  const standalone = data.tasks
+    .filter((task) => task.packageId === null && matches(task))
+    .sort(byDueThenName);
+  const open = standalone.filter((task) => !task.done);
+  const done = standalone.filter((task) => task.done);
+
+  const packageViews = [...data.packages].sort(byDueThenName).flatMap((workPackage) => {
+    const allMembers = packageMembers(data.tasks, workPackage.id);
+    const members = allMembers.filter(matches);
+    if (filter.kind !== 'all' && members.length === 0) return [];
+    return [{ workPackage, allMembers, members }];
+  });
+  const openPackages = packageViews.filter((view) => !view.workPackage.done);
+  const donePackages = packageViews.filter((view) => view.workPackage.done);
+  const openPackageList = data.packages.filter((workPackage) => !workPackage.done);
 
   const closeForm = () => {
     setEditing(null);
+    setAddingToPackage(null);
     if (creating) window.location.hash = '#/aufgaben';
   };
   const presetAreaId = filter.kind === 'area' ? filter.areaId : null;
+  const openCount = data.tasks.filter((t) => !t.done).length;
+  const isEmpty = data.tasks.length === 0 && data.packages.length === 0;
+
+  const renderPackage = (view: (typeof packageViews)[number]) => (
+    <PackageCard
+      key={view.workPackage.id}
+      workPackage={view.workPackage}
+      members={view.members}
+      allMembers={view.allMembers}
+      today={today}
+      areaName={areaName}
+      onAddTask={view.workPackage.done ? undefined : () => setAddingToPackage(view.workPackage.id)}
+      onEdit={
+        view.workPackage.done ? undefined : () => setPackageForm({ workPackage: view.workPackage })
+      }
+      onDelete={() => setDeletingPackage(view.workPackage)}
+      onEditTask={setEditing}
+      onDeleteTask={setDeleting}
+    />
+  );
 
   return (
     <div class="view">
       <header class="view__header view__header--row">
         <div>
           <h1>Aufgaben</h1>
-          <p class="view__sub">
-            {countLabel(
-              data.tasks.filter((t) => !t.done).length,
-              'offene Aufgabe',
-              'offene Aufgaben',
-            )}
-          </p>
+          <p class="view__sub">{countLabel(openCount, 'offene Aufgabe', 'offene Aufgaben')}</p>
         </div>
-        <a class="button button--primary" href="#/aufgaben/neu">
-          <Icon name="plus" /> Aufgabe hinzufügen
-        </a>
+        <div class="button-row">
+          <a class="button button--primary" href="#/aufgaben/neu">
+            <Icon name="plus" /> Aufgabe hinzufügen
+          </a>
+          <button
+            type="button"
+            class="button button--secondary"
+            onClick={() => setPackageForm({ workPackage: null })}
+          >
+            <Icon name="plus" /> Arbeitspaket
+          </button>
+        </div>
       </header>
 
       <div class="filter-bar" role="group" aria-label="Nach Bereich filtern">
@@ -285,41 +422,62 @@ export function TasksView({ state, creating }: { state: AppState; creating: bool
         </button>
       </div>
 
-      {data.tasks.length === 0 ? (
+      {isEmpty ? (
         <EmptyState title="Noch keine Aufgaben">
           Aufgaben haben eine geschätzte Dauer, eine Wichtigkeit und auf Wunsch einen Rhythmus.
-          Bereiche wie „Bad“ oder „Küche“ sind optional.
+          Bereiche wie „Bad“ oder „Küche“ sind optional. Aufgaben, die nur gemeinsam sinnvoll sind,
+          kannst du in einem Arbeitspaket bündeln.
         </EmptyState>
-      ) : open.length === 0 && done.length === 0 ? (
+      ) : open.length + done.length + packageViews.length === 0 ? (
         <p class="section__empty">In dieser Auswahl gibt es keine Aufgaben.</p>
       ) : (
         <>
-          <ul class="task-list">
-            {open.map((task) => (
-              <TaskCard
-                key={task.id}
-                task={task}
-                today={today}
-                areaName={task.areaId ? (areaNames.get(task.areaId) ?? null) : null}
-                onEdit={() => setEditing(task)}
-                onDelete={() => setDeleting(task)}
-              />
-            ))}
-          </ul>
-          {done.length > 0 && (
+          {openPackages.length > 0 && (
+            <section class="section">
+              <header class="section__header">
+                <h2>Arbeitspakete</h2>
+                <span class="section__sum">{openPackages.length}</span>
+              </header>
+              <ul class="task-list">{openPackages.map(renderPackage)}</ul>
+            </section>
+          )}
+          {open.length > 0 && (
+            <section class="section">
+              {openPackages.length > 0 && (
+                <header class="section__header">
+                  <h2>Einzelne Aufgaben</h2>
+                  <span class="section__sum">{open.length}</span>
+                </header>
+              )}
+              <ul class="task-list">
+                {open.map((task) => (
+                  <TaskCard
+                    key={task.id}
+                    task={task}
+                    today={today}
+                    areaName={areaName(task)}
+                    onEdit={() => setEditing(task)}
+                    onDelete={() => setDeleting(task)}
+                  />
+                ))}
+              </ul>
+            </section>
+          )}
+          {done.length + donePackages.length > 0 && (
             <details class="section further">
               <summary class="section__header further__summary">
                 <Icon name="chevron" size={18} />
                 <h2>Erledigte einmalige Aufgaben</h2>
-                <span class="section__sum">{done.length}</span>
+                <span class="section__sum">{done.length + donePackages.length}</span>
               </summary>
               <ul class="task-list">
+                {donePackages.map(renderPackage)}
                 {done.map((task) => (
                   <TaskCard
                     key={task.id}
                     task={task}
                     today={today}
-                    areaName={task.areaId ? (areaNames.get(task.areaId) ?? null) : null}
+                    areaName={areaName(task)}
                     onDelete={() => setDeleting(task)}
                   />
                 ))}
@@ -331,12 +489,22 @@ export function TasksView({ state, creating }: { state: AppState; creating: bool
 
       {formOpen && (
         <TaskForm
-          key={editing?.id ?? 'neu'}
+          key={editing?.id ?? addingToPackage ?? 'neu'}
           task={editing}
           areas={sortedAreas}
+          packages={openPackageList}
           today={today}
           presetAreaId={presetAreaId}
+          presetPackageId={addingToPackage}
           onClose={closeForm}
+        />
+      )}
+      {packageForm && (
+        <PackageForm
+          workPackage={packageForm.workPackage}
+          today={today}
+          onClose={() => setPackageForm(null)}
+          onCreated={(packageId) => setAddingToPackage(packageId)}
         />
       )}
       {managingAreas && (
@@ -363,6 +531,26 @@ export function TasksView({ state, creating }: { state: AppState; creating: bool
         onConfirm={async () => {
           if (deleting) await actions.deleteTask(deleting.id);
           setDeleting(null);
+        }}
+      />
+      <ConfirmDialog
+        open={deletingPackage !== null}
+        title="Arbeitspaket auflösen?"
+        message={
+          deletingPackage && (
+            <p>
+              Das Arbeitspaket „{deletingPackage.name}“ wird aufgelöst. Seine Aufgaben bleiben als
+              einzelne Aufgaben mit Wichtigkeit und Wiederholung des Pakets erhalten. Bisherige
+              Erledigungen bleiben in Verlauf und Statistik.
+            </p>
+          )
+        }
+        confirmLabel="Auflösen"
+        danger
+        onCancel={() => setDeletingPackage(null)}
+        onConfirm={async () => {
+          if (deletingPackage) await actions.deletePackage(deletingPackage.id);
+          setDeletingPackage(null);
         }}
       />
     </div>

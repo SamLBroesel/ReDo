@@ -49,7 +49,34 @@ export interface Task {
    * offene Datum stehen, damit der Rückstand für die Priorität erkennbar bleibt.
    */
   dueDate: IsoDate;
-  /** Nur für einmalige Aufgaben: tatsächlich erledigt. Wiederkehrende Aufgaben sind immer offen. */
+  /**
+   * Eigenständige Aufgabe: nur bei einmaligen Aufgaben `true` (tatsächlich erledigt).
+   * Aufgabe in einem Arbeitspaket: in der laufenden Runde des Pakets erledigt.
+   */
+  done: boolean;
+  /**
+   * Zugehöriges Arbeitspaket oder `null`. Gehört die Aufgabe zu einem Paket,
+   * bestimmen dessen Wichtigkeit, Wiederholung und Fälligkeit die Planung;
+   * `importance`, `recurrence` und `dueDate` der Aufgabe werden dann nicht verwendet.
+   */
+  packageId: string | null;
+  createdAt: string;
+  updatedAt: string;
+}
+
+/**
+ * Arbeitspaket: mehrere Aufgaben, die nur gemeinsam sinnvoll sind. Das Paket
+ * wird als Ganzes fällig und geplant; seine Aufgaben werden einzeln abgehakt.
+ * Sind alle erledigt, beginnt die nächste Runde (bzw. ist ein einmaliges Paket abgeschlossen).
+ */
+export interface WorkPackage {
+  id: string;
+  name: string;
+  importance: Importance;
+  recurrence: Recurrence;
+  /** Offene Fälligkeit der laufenden Runde. */
+  dueDate: IsoDate;
+  /** Nur für einmalige Pakete: alle Aufgaben erledigt. */
   done: boolean;
   createdAt: string;
   updatedAt: string;
@@ -76,6 +103,13 @@ export interface Completion {
   /** Zustand der Aufgabe vor dem Abhaken – Grundlage für das unmittelbare Rückgängigmachen. */
   previousDueDate: IsoDate;
   previousDone: boolean;
+  /** Arbeitspaket zum Erledigungszeitpunkt, sonst `null`. */
+  packageId: string | null;
+  /** Diese Erledigung hat die Runde des Pakets abgeschlossen. */
+  completedPackageRound: boolean;
+  /** Zustand des Pakets vor dem Abhaken (nur bei Paketaufgaben). */
+  previousPackageDueDate: IsoDate | null;
+  previousPackageDone: boolean | null;
 }
 
 export interface BudgetSettings {
@@ -92,6 +126,7 @@ export interface Settings {
 
 export interface AppData {
   tasks: Task[];
+  packages: WorkPackage[];
   areas: Area[];
   completions: Completion[];
   budget: BudgetSettings;
@@ -105,6 +140,7 @@ export const MAX_INTERVAL = 999;
 export function createEmptyData(): AppData {
   return {
     tasks: [],
+    packages: [],
     areas: [],
     completions: [],
     budget: { weekly: [0, 0, 0, 0, 0, 0, 0], exceptions: {} },

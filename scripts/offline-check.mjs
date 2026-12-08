@@ -208,6 +208,38 @@ try {
   );
   await page.screenshot({ path: join(shots, '05-statistik.png'), fullPage: true });
 
+  // ---------- Arbeitspaket (offline) ----------
+  await go('#/aufgaben');
+  await page.getByRole('button', { name: 'Arbeitspaket', exact: true }).click();
+  const packageDialog = page.getByRole('dialog', { name: 'Arbeitspaket anlegen' });
+  await packageDialog.getByLabel('Name des Arbeitspakets').fill('Fensterpaket');
+  await packageDialog.getByText('Keine', { exact: true }).click();
+  await packageDialog.getByRole('button', { name: 'Speichern' }).click();
+  for (const [index, member] of ['Fensterbrett abwischen', 'Rahmen putzen'].entries()) {
+    if (index > 0) await page.getByRole('button', { name: 'Aufgabe zum Paket hinzufügen' }).click();
+    const memberDialog = page.getByRole('dialog', { name: 'Aufgabe hinzufügen' });
+    await memberDialog.getByLabel('Name', { exact: true }).fill(member);
+    await memberDialog.getByLabel('Geschätzte Dauer (Minuten)').fill('5');
+    await memberDialog.getByRole('button', { name: 'Speichern' }).click();
+    await memberDialog.waitFor({ state: 'hidden' });
+  }
+  await go('#/heute');
+  const checkFrame = page.getByRole('button', { name: '„Rahmen putzen“ erledigen' });
+  await checkFrame.waitFor();
+  check(
+    (await page.getByText('Fensterpaket').isVisible()) &&
+      (await page.getByRole('button', { name: '„Fensterbrett abwischen“ erledigen' }).isVisible()),
+    'Arbeitspaket erscheint gemeinsam mit seinen Aufgaben',
+  );
+  await page.screenshot({ path: join(shots, '05b-paket.png'), fullPage: true });
+  await checkFrame.click();
+  await page.getByRole('button', { name: 'Rückgängig' }).waitFor();
+  check(
+    !(await checkFrame.isVisible()) &&
+      (await page.getByRole('button', { name: '„Fensterbrett abwischen“ erledigen' }).isVisible()),
+    'Paketaufgabe einzeln abhakbar, übrige Aufgabe bleibt offen',
+  );
+
   // ---------- Export (offline) ----------
   await go('#/einstellungen');
   const [download] = await Promise.all([
@@ -219,8 +251,9 @@ try {
   const exported = JSON.parse(await readFile(exportPath, 'utf8'));
   check(
     exported.format === 'redo-backup' &&
-      exported.data.tasks.length === 4 &&
-      exported.data.completions.length === 1,
+      exported.data.tasks.length === 6 &&
+      exported.data.packages.length === 1 &&
+      exported.data.completions.length === 2,
     'Export enthält Aufgaben und echten Verlauf (offline)',
   );
 
@@ -260,7 +293,7 @@ try {
   check(true, 'Neue App-Version wird erkannt und angeboten');
   await Promise.all([page.waitForEvent('load'), banner.click()]);
   await go('#/aufgaben');
-  await page.getByRole('heading', { name: 'Aufgaben' }).waitFor();
+  await page.getByRole('heading', { name: 'Aufgaben', exact: true }).waitFor();
   check(
     await page.getByText('Offline angelegt').isVisible(),
     'Nutzerdaten bleiben nach App-Update erhalten',

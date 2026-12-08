@@ -15,7 +15,9 @@ import {
   type Recurrence,
   type Settings,
   type Task,
+  type WorkPackage,
 } from './types';
+import { packageMembers } from './planner';
 
 /**
  * Fachliche Operationen. Jede Operation ist rein und liefert den neuen
@@ -25,6 +27,8 @@ import {
 export interface ChangeSet {
   putTasks?: Task[];
   deleteTaskIds?: string[];
+  putPackages?: WorkPackage[];
+  deletePackageIds?: string[];
   putAreas?: Area[];
   deleteAreaIds?: string[];
   putCompletions?: Completion[];
@@ -67,6 +71,7 @@ function without<T extends { id: string }>(list: readonly T[], ids: readonly str
 export function applyChanges(data: AppData, changes: ChangeSet): AppData {
   return {
     tasks: without(upsert(data.tasks, changes.putTasks), changes.deleteTaskIds),
+    packages: without(upsert(data.packages, changes.putPackages), changes.deletePackageIds),
     areas: without(upsert(data.areas, changes.putAreas), changes.deleteAreaIds),
     completions: without(
       upsert(data.completions, changes.putCompletions),
@@ -81,6 +86,42 @@ function result(data: AppData, changes: ChangeSet): OperationResult {
   return { data: applyChanges(data, changes), changes };
 }
 
+function lastById<T extends { id: string }>(items: readonly T[]): T[] {
+  return [...new Map(items.map((item) => [item.id, item])).values()];
+}
+
+/** Fasst zwei aufeinanderfolgende Änderungsmengen zusammen (spätere Werte gewinnen). */
+function mergeChanges(first: ChangeSet, second: ChangeSet): ChangeSet {
+  const merged: ChangeSet = { ...first, ...second };
+  const lists = [
+    'putTasks',
+    'deleteTaskIds',
+    'putPackages',
+    'deletePackageIds',
+    'putAreas',
+    'deleteAreaIds',
+    'putCompletions',
+    'deleteCompletionIds',
+  ] as const;
+  for (const key of lists) {
+    const combined = [...((first[key] as unknown[]) ?? []), ...((second[key] as unknown[]) ?? [])];
+    if (combined.length === 0) {
+      delete merged[key];
+    } else if (key.startsWith('put')) {
+      (merged as Record<string, unknown>)[key] = lastById(combined as { id: string }[]);
+    } else {
+      (merged as Record<string, unknown>)[key] = [...new Set(combined as string[])];
+    }
+  }
+  return merged;
+}
+
+/** Führt eine Folgeänderung auf dem Ergebnis einer Operation aus. */
+function chain(first: OperationResult, next: (data: AppData) => ChangeSet): OperationResult {
+  const second = next(first.data);
+  return { data: applyChanges(first.data, second), changes: mergeChanges(first.changes, second) };
+}
+
 // ---------------------------------------------------------------------------
 // Aufgaben
 // ---------------------------------------------------------------------------
@@ -92,6 +133,11 @@ export interface TaskInput {
   importance: Importance;
   recurrence: Recurrence;
   dueDate: IsoDate;
+  /**
+   * Arbeitspaket oder `null`. Bei einer Paketaufgabe werden Wichtigkeit,
+   * Wiederholung und Fälligkeit gespeichert, aber nicht für die Planung verwendet.
+   */
+  packageId: string | null;
 }
 
 function isWholeNumberInRange(value: unknown, min: number, max: number): value is number {
@@ -119,7 +165,11 @@ export function validateRecurrence(recurrence: Recurrence): string[] {
   }
 }
 
-export function validateTaskInput(input: TaskInput, areas: readonly Area[]): string[] {
+export function validateTaskInput(
+  input: TaskInput,
+  areas: readonly Area[],
+  packages: readonly WorkPackage[] = [],
+): string[] {
   const errors: string[] = [];
   if (input.name.trim().length === 0) errors.push('Bitte einen Namen eingeben.');
   if (input.name.trim().length > 200) errors.push('Der Name darf höchstens 200 Zeichen lang sein.');
@@ -130,6 +180,11 @@ export function validateTaskInput(input: TaskInput, areas: readonly Area[]): str
   if (!isIsoDate(input.dueDate)) errors.push('Bitte ein gültiges Fälligkeitsdatum wählen.');
   if (input.areaId !== null && !areas.some((area) => area.id === input.areaId)) {
     errors.push('Der gewählte Bereich existiert nicht mehr.');
+  }
+  if (input.packageId !== null) {
+    const workPackage = packages.find((candidate) => candidate.id === input.packageId);
+    if (!workPackage) errors.push('Das gewählte Arbeitspaket existiert nicht mehr.');
+    else if (workPackage.done) errors.push('Das Arbeitspaket ist bereits abgeschlossen.');
   }
   errors.push(...validateRecurrence(input.recurrence));
   return errors;
@@ -142,8 +197,8 @@ function normalizeRecurrence(recurrence: Recurrence): Recurrence {
   return { ...recurrence };
 }
 
-function assertValid(input: TaskInput, areas: readonly Area[]): void {
-  const errors = validateTaskInput(input, areas);
+function assertValid(input: TaskInput, data: AppData): void {
+  const errors = validateTaskInput(input, data.areas, data.packages);
   if (errors.length > 0) throw new DomainError(errors.join(' '));
 }
 
@@ -152,7 +207,7 @@ export function createTask(
   input: TaskInput,
   ctx: OperationContext,
 ): OperationResult {
-  assertValid(input, data.areas);
+  assertValid(input, data);
   const now = ctx.now();
   const task: Task = {
     id: ctx.newId(),
@@ -163,6 +218,7 @@ export function createTask(
     recurrence: normalizeRecurrence(input.recurrence),
     dueDate: input.dueDate,
     done: false,
+    packageId: input.packageId,
     createdAt: now,
     updatedAt: now,
   };
@@ -175,21 +231,63 @@ function findTask(data: AppData, taskId: string): Task {
   return task;
 }
 
+function findPackage(data: AppData, packageId: string): WorkPackage {
+  const workPackage = data.packages.find((candidate) => candidate.id === packageId);
+  if (!workPackage) throw new DomainError('Das Arbeitspaket existiert nicht mehr.');
+  return workPackage;
+}
+
 /**
- * Ändert eine offene Aufgabe. Bereits erfasste Erledigungen behalten ihre
- * historischen Minuten. Erledigte einmalige Aufgaben sind abgeschlossen und
- * werden nicht mehr bearbeitet.
+ * Schließt die Runde eines Pakets ab, wenn nach einer Änderung der
+ * Zusammensetzung (Aufgabe gelöscht oder verschoben) alle verbliebenen
+ * Aufgaben bereits erledigt sind. Stichtag ist `day`.
+ */
+function settlePackageRound(
+  data: AppData,
+  packageId: string | null,
+  day: IsoDate,
+  now: string,
+): ChangeSet {
+  if (packageId === null) return {};
+  const workPackage = data.packages.find((candidate) => candidate.id === packageId);
+  if (!workPackage || workPackage.done) return {};
+  const members = packageMembers(data.tasks, packageId);
+  if (members.length === 0 || members.some((member) => !member.done)) return {};
+  if (isRecurring(workPackage.recurrence)) {
+    return {
+      putPackages: [
+        {
+          ...workPackage,
+          dueDate: nextDueDate(workPackage.recurrence, workPackage.dueDate, day),
+          updatedAt: now,
+        },
+      ],
+      putTasks: members.map((member) => ({ ...member, done: false, updatedAt: now })),
+    };
+  }
+  return { putPackages: [{ ...workPackage, done: true, updatedAt: now }] };
+}
+
+/**
+ * Ändert eine Aufgabe. Bereits erfasste Erledigungen behalten ihre historischen
+ * Minuten. Erledigte eigenständige einmalige Aufgaben sind abgeschlossen und
+ * werden nicht mehr bearbeitet. Wechselt eine Aufgabe das Paket, ist sie im
+ * neuen Paket bzw. als eigenständige Aufgabe offen.
  */
 export function updateTask(
   data: AppData,
   taskId: string,
   input: TaskInput,
   ctx: OperationContext,
+  today: IsoDate,
 ): OperationResult {
   const existing = findTask(data, taskId);
-  if (existing.done)
+  if (existing.done && existing.packageId === null) {
     throw new DomainError('Erledigte einmalige Aufgaben können nicht bearbeitet werden.');
-  assertValid(input, data.areas);
+  }
+  assertValid(input, data);
+  const now = ctx.now();
+  const packageChanged = existing.packageId !== input.packageId;
   const task: Task = {
     ...existing,
     name: input.name.trim(),
@@ -198,15 +296,26 @@ export function updateTask(
     importance: input.importance,
     recurrence: normalizeRecurrence(input.recurrence),
     dueDate: input.dueDate,
-    updatedAt: ctx.now(),
+    packageId: input.packageId,
+    done: packageChanged ? false : existing.done,
+    updatedAt: now,
   };
-  return result(data, { putTasks: [task] });
+  const updated = result(data, { putTasks: [task] });
+  return packageChanged
+    ? chain(updated, (next) => settlePackageRound(next, existing.packageId, today, now))
+    : updated;
 }
 
 /** Löscht die Aufgabe. Ihre Erledigungen bleiben für Verlauf, Statistik und Budget erhalten. */
-export function deleteTask(data: AppData, taskId: string): OperationResult {
-  findTask(data, taskId);
-  return result(data, { deleteTaskIds: [taskId] });
+export function deleteTask(
+  data: AppData,
+  taskId: string,
+  ctx: OperationContext,
+  today: IsoDate,
+): OperationResult {
+  const task = findTask(data, taskId);
+  const deleted = result(data, { deleteTaskIds: [taskId] });
+  return chain(deleted, (next) => settlePackageRound(next, task.packageId, today, ctx.now()));
 }
 
 // ---------------------------------------------------------------------------
@@ -221,6 +330,10 @@ export interface CompletionResult extends OperationResult {
  * Tatsächliche Erledigung am Tag `today` – auch vorzeitig aus einer
  * zukünftigen Tagesansicht. Die geschätzte Dauer wird festgehalten.
  * Wiederkehrende Aufgaben bleiben genau eine offene Aufgabe mit neuer Fälligkeit.
+ *
+ * Paketaufgaben: Die Aufgabe gilt in der laufenden Runde als erledigt. Ist sie
+ * die letzte offene Aufgabe des Pakets, beginnt die nächste Runde (neue
+ * Fälligkeit ab heute, alle Aufgaben wieder offen) bzw. ein einmaliges Paket ist abgeschlossen.
  */
 export function completeTask(
   data: AppData,
@@ -230,8 +343,53 @@ export function completeTask(
 ): CompletionResult {
   const task = findTask(data, taskId);
   if (task.done) throw new DomainError('Die Aufgabe ist bereits erledigt.');
-  const recurring = isRecurring(task.recurrence);
   const completedAt = ctx.now();
+
+  if (task.packageId !== null) {
+    const workPackage = findPackage(data, task.packageId);
+    if (workPackage.done) throw new DomainError('Das Arbeitspaket ist bereits abgeschlossen.');
+    const recurring = isRecurring(workPackage.recurrence);
+    const members = packageMembers(data.tasks, workPackage.id);
+    const roundCompleted = members.every((member) => member.id === task.id || member.done);
+    const completion: Completion = {
+      id: ctx.newId(),
+      taskId: task.id,
+      day: today,
+      completedAt,
+      minutes: task.durationMinutes,
+      countsTowardBudget: recurring,
+      taskName: task.name,
+      previousDueDate: task.dueDate,
+      previousDone: false,
+      packageId: workPackage.id,
+      completedPackageRound: roundCompleted,
+      previousPackageDueDate: workPackage.dueDate,
+      previousPackageDone: workPackage.done,
+    };
+    const changes: ChangeSet = { putCompletions: [completion] };
+    if (!roundCompleted) {
+      changes.putTasks = [{ ...task, done: true, updatedAt: completedAt }];
+    } else if (recurring) {
+      changes.putPackages = [
+        {
+          ...workPackage,
+          dueDate: nextDueDate(workPackage.recurrence, workPackage.dueDate, today),
+          updatedAt: completedAt,
+        },
+      ];
+      changes.putTasks = members.map((member) => ({
+        ...member,
+        done: false,
+        updatedAt: completedAt,
+      }));
+    } else {
+      changes.putPackages = [{ ...workPackage, done: true, updatedAt: completedAt }];
+      changes.putTasks = [{ ...task, done: true, updatedAt: completedAt }];
+    }
+    return { ...result(data, changes), completion };
+  }
+
+  const recurring = isRecurring(task.recurrence);
   const completion: Completion = {
     id: ctx.newId(),
     taskId: task.id,
@@ -242,6 +400,10 @@ export function completeTask(
     taskName: task.name,
     previousDueDate: task.dueDate,
     previousDone: task.done,
+    packageId: null,
+    completedPackageRound: false,
+    previousPackageDueDate: null,
+    previousPackageDone: null,
   };
   const updated: Task = recurring
     ? {
@@ -262,7 +424,8 @@ function isLaterCompletion(a: Completion, b: Completion): boolean {
  * Nimmt eine Erledigung unmittelbar nach dem Abhaken zurück: Erledigung
  * entfernen (Budget und Statistik), Fälligkeit bzw. offenen Status wiederherstellen.
  * Der Überfälligkeitsbonus ergibt sich danach wieder aus der alten Fälligkeit.
- * Nur die jeweils jüngste Erledigung einer noch vorhandenen Aufgabe ist rücknehmbar.
+ * Nur die jeweils jüngste Erledigung einer noch vorhandenen Aufgabe (bzw.
+ * innerhalb eines Pakets) ist rücknehmbar.
  */
 export function undoCompletion(
   data: AppData,
@@ -274,16 +437,173 @@ export function undoCompletion(
   const task = data.tasks.find((candidate) => candidate.id === completion.taskId);
   if (!task) throw new DomainError('Die Aufgabe wurde inzwischen gelöscht.');
   const newer = data.completions.some(
-    (other) => other.taskId === completion.taskId && isLaterCompletion(other, completion),
+    (other) =>
+      (other.taskId === completion.taskId ||
+        (completion.packageId !== null && other.packageId === completion.packageId)) &&
+      isLaterCompletion(other, completion),
   );
   if (newer) throw new DomainError('Nur die letzte Erledigung kann rückgängig gemacht werden.');
+  const now = ctx.now();
+
+  if (completion.packageId !== null) {
+    const workPackage = data.packages.find((candidate) => candidate.id === completion.packageId);
+    if (!workPackage || task.packageId !== completion.packageId) {
+      throw new DomainError('Das Arbeitspaket wurde inzwischen geändert.');
+    }
+    if (!completion.completedPackageRound) {
+      return result(data, {
+        putTasks: [{ ...task, done: false, updatedAt: now }],
+        deleteCompletionIds: [completion.id],
+      });
+    }
+    // Runde wieder öffnen: alter Paketstand, alle anderen Aufgaben waren erledigt.
+    return result(data, {
+      putPackages: [
+        {
+          ...workPackage,
+          dueDate: completion.previousPackageDueDate ?? workPackage.dueDate,
+          done: completion.previousPackageDone ?? false,
+          updatedAt: now,
+        },
+      ],
+      putTasks: packageMembers(data.tasks, workPackage.id).map((member) => ({
+        ...member,
+        done: member.id !== task.id,
+        updatedAt: now,
+      })),
+      deleteCompletionIds: [completion.id],
+    });
+  }
+
   const restored: Task = {
     ...task,
     dueDate: completion.previousDueDate,
     done: completion.previousDone,
-    updatedAt: ctx.now(),
+    updatedAt: now,
   };
   return result(data, { putTasks: [restored], deleteCompletionIds: [completion.id] });
+}
+
+// ---------------------------------------------------------------------------
+// Arbeitspakete
+// ---------------------------------------------------------------------------
+
+export interface PackageInput {
+  name: string;
+  importance: Importance;
+  recurrence: Recurrence;
+  dueDate: IsoDate;
+}
+
+export function validatePackageInput(input: PackageInput): string[] {
+  const errors: string[] = [];
+  if (input.name.trim().length === 0)
+    errors.push('Bitte einen Namen für das Arbeitspaket eingeben.');
+  if (input.name.trim().length > 200) errors.push('Der Name darf höchstens 200 Zeichen lang sein.');
+  if (!IMPORTANCES.includes(input.importance)) errors.push('Ungültige Wichtigkeit.');
+  if (!isIsoDate(input.dueDate)) errors.push('Bitte ein gültiges Fälligkeitsdatum wählen.');
+  errors.push(...validateRecurrence(input.recurrence));
+  return errors;
+}
+
+function assertValidPackage(input: PackageInput): void {
+  const errors = validatePackageInput(input);
+  if (errors.length > 0) throw new DomainError(errors.join(' '));
+}
+
+export interface PackageResult extends OperationResult {
+  package: WorkPackage;
+}
+
+export function createPackage(
+  data: AppData,
+  input: PackageInput,
+  ctx: OperationContext,
+): PackageResult {
+  assertValidPackage(input);
+  const now = ctx.now();
+  const workPackage: WorkPackage = {
+    id: ctx.newId(),
+    name: input.name.trim(),
+    importance: input.importance,
+    recurrence: normalizeRecurrence(input.recurrence),
+    dueDate: input.dueDate,
+    done: false,
+    createdAt: now,
+    updatedAt: now,
+  };
+  return { ...result(data, { putPackages: [workPackage] }), package: workPackage };
+}
+
+/** Ändert Name, Wichtigkeit, Wiederholung oder Fälligkeit eines offenen Pakets. */
+export function updatePackage(
+  data: AppData,
+  packageId: string,
+  input: PackageInput,
+  ctx: OperationContext,
+): OperationResult {
+  const existing = findPackage(data, packageId);
+  if (existing.done) {
+    throw new DomainError('Abgeschlossene einmalige Arbeitspakete können nicht bearbeitet werden.');
+  }
+  assertValidPackage(input);
+  return result(data, {
+    putPackages: [
+      {
+        ...existing,
+        name: input.name.trim(),
+        importance: input.importance,
+        recurrence: normalizeRecurrence(input.recurrence),
+        dueDate: input.dueDate,
+        updatedAt: ctx.now(),
+      },
+    ],
+  });
+}
+
+function lastCompletionDay(data: AppData, taskId: string): IsoDate | null {
+  let latest: IsoDate | null = null;
+  for (const completion of data.completions) {
+    if (completion.taskId === taskId && (latest === null || completion.day > latest)) {
+      latest = completion.day;
+    }
+  }
+  return latest;
+}
+
+/**
+ * Löst ein Paket auf. Seine Aufgaben bleiben als eigenständige Aufgaben mit
+ * Wichtigkeit und Wiederholung des Pakets erhalten. Offene Aufgaben übernehmen
+ * die Fälligkeit des Pakets. In der laufenden Runde bereits erledigte Aufgaben
+ * eines wiederkehrenden Pakets werden ab ihrer letzten Erledigung neu terminiert;
+ * bei einmaligen Paketen bleiben sie erledigt.
+ */
+export function deletePackage(
+  data: AppData,
+  packageId: string,
+  ctx: OperationContext,
+): OperationResult {
+  const workPackage = findPackage(data, packageId);
+  const now = ctx.now();
+  const recurring = isRecurring(workPackage.recurrence);
+  const detached = packageMembers(data.tasks, packageId).map((member): Task => {
+    const base = {
+      ...member,
+      packageId: null,
+      importance: workPackage.importance,
+      recurrence: { ...workPackage.recurrence },
+      updatedAt: now,
+    };
+    if (!member.done) return { ...base, dueDate: workPackage.dueDate, done: false };
+    if (!recurring) return { ...base, dueDate: workPackage.dueDate, done: true };
+    const lastDay = lastCompletionDay(data, member.id) ?? workPackage.dueDate;
+    return {
+      ...base,
+      dueDate: nextDueDate(workPackage.recurrence, workPackage.dueDate, lastDay),
+      done: false,
+    };
+  });
+  return result(data, { deletePackageIds: [packageId], putTasks: detached });
 }
 
 // ---------------------------------------------------------------------------

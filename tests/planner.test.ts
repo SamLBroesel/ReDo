@@ -1,9 +1,15 @@
 import { describe, expect, it } from 'vitest';
 import { budgetForDay, consumedMinutes } from '../src/domain/budget';
 import { completeTask, setBudgetException } from '../src/domain/operations';
-import { buildPreview, planDay, planToday } from '../src/domain/planner';
+import {
+  buildPreview,
+  itemName,
+  planDay,
+  planToday,
+  type PlannedItem,
+} from '../src/domain/planner';
 import { computePriority } from '../src/domain/priority';
-import type { Recurrence, Task } from '../src/domain/types';
+import type { Recurrence } from '../src/domain/types';
 import {
   FRIDAY,
   SATURDAY,
@@ -16,7 +22,7 @@ import {
   testContext,
 } from './helpers';
 
-const names = (items: { task: Task }[]) => items.map((item) => item.task.name);
+const names = (items: PlannedItem[]) => items.map(itemName);
 
 describe('Tagesauswahl im Zeitbudget', () => {
   it('Prüffall 8: 40/30/15 Minuten bei 60 Minuten → 40 + 15', () => {
@@ -232,7 +238,7 @@ describe('14-Tage-Vorschau', () => {
     });
     for (const day of preview) {
       const all = [...day.budgeted, ...day.furtherDue, ...day.oneTime].filter(
-        (p) => p.task.id === task.id,
+        (p) => p.id === task.id,
       );
       expect(all).toHaveLength(1);
     }

@@ -43,6 +43,7 @@ async function buildSampleData(repo: Repository): Promise<AppData> {
         importance: 'normal',
         recurrence: { kind: 'weekdays', days: [5] },
         dueDate: TUESDAY,
+        packageId: null,
       },
       ctx,
     ),
@@ -58,6 +59,7 @@ async function buildSampleData(repo: Repository): Promise<AppData> {
         importance: 'important',
         recurrence: { kind: 'once' },
         dueDate: TUESDAY,
+        packageId: null,
       },
       ctx,
     ),
@@ -73,13 +75,14 @@ async function buildSampleData(repo: Repository): Promise<AppData> {
         importance: 'normal',
         recurrence: { kind: 'interval', every: 3, unit: 'day' },
         dueDate: TUESDAY,
+        packageId: null,
       },
       ctx,
     ),
   );
   const gone = data.tasks.find((task) => task.name === 'Pflanzen gießen')!;
   data = await persist(repo, completeTask(data, gone.id, TUESDAY, ctx));
-  data = await persist(repo, deleteTask(data, gone.id));
+  data = await persist(repo, deleteTask(data, gone.id, ctx, TUESDAY));
   data = await persist(repo, setBudgetException(data, '2026-12-12', 30));
   data = await persist(repo, setAssumeCompletion(data, false));
   return data;
@@ -134,6 +137,7 @@ describe('Export und Import', () => {
           importance: 'normal',
           recurrence: { kind: 'once' },
           dueDate: TUESDAY,
+          packageId: null,
         },
         ctx,
       ),

@@ -7,6 +7,7 @@ import {
   type Completion,
   type Settings,
   type Task,
+  type WorkPackage,
 } from '../domain/types';
 
 /**
@@ -22,10 +23,11 @@ import {
 export const DB_NAME = 'redo';
 
 /** Version des gespeicherten Datenmodells (auch in Sicherungsdateien). */
-export const DATA_SCHEMA_VERSION = 1;
+export const DATA_SCHEMA_VERSION = 2;
 
 const STORE = {
   tasks: 'tasks',
+  packages: 'packages',
   areas: 'areas',
   completions: 'completions',
   meta: 'meta',
@@ -45,7 +47,27 @@ const MIGRATIONS: Migration[] = [
     completions.createIndex('taskId', 'taskId');
     db.createObjectStore(STORE.meta, { keyPath: 'key' });
   },
+  // Version 2: Arbeitspakete. Bestehende Aufgaben und Erledigungen erhalten
+  // die neuen Felder beim Laden (normalizeTask, normalizeCompletion).
+  (db) => {
+    db.createObjectStore(STORE.packages, { keyPath: 'id' });
+  },
 ];
+
+/** Ergänzt Felder, die in älteren Datenständen fehlen. */
+export function normalizeTask(task: Task): Task {
+  return { ...task, packageId: task.packageId ?? null };
+}
+
+export function normalizeCompletion(completion: Completion): Completion {
+  return {
+    ...completion,
+    packageId: completion.packageId ?? null,
+    completedPackageRound: completion.completedPackageRound ?? false,
+    previousPackageDueDate: completion.previousPackageDueDate ?? null,
+    previousPackageDone: completion.previousPackageDone ?? null,
+  };
+}
 
 interface MetaRecord<T> {
   key: string;
@@ -112,8 +134,9 @@ export async function openRepository(
 
   async function load(): Promise<AppData> {
     const tx = db.transaction(ALL_STORES, 'readonly');
-    const [tasks, areas, completions, budget, settings] = await Promise.all([
+    const [tasks, packages, areas, completions, budget, settings] = await Promise.all([
       promisify(tx.objectStore(STORE.tasks).getAll() as IDBRequest<Task[]>),
+      promisify(tx.objectStore(STORE.packages).getAll() as IDBRequest<WorkPackage[]>),
       promisify(tx.objectStore(STORE.areas).getAll() as IDBRequest<Area[]>),
       promisify(tx.objectStore(STORE.completions).getAll() as IDBRequest<Completion[]>),
       promisify(
@@ -127,9 +150,10 @@ export async function openRepository(
     ]);
     const defaults = createEmptyData();
     return {
-      tasks,
+      tasks: tasks.map(normalizeTask),
+      packages,
       areas,
-      completions,
+      completions: completions.map(normalizeCompletion),
       budget: budget?.value ?? defaults.budget,
       settings: { ...defaults.settings, ...settings?.value },
     };
@@ -139,11 +163,14 @@ export async function openRepository(
     const tx = db.transaction(ALL_STORES, 'readwrite');
     const done = transactionDone(tx);
     const tasks = tx.objectStore(STORE.tasks);
+    const packages = tx.objectStore(STORE.packages);
     const areas = tx.objectStore(STORE.areas);
     const completions = tx.objectStore(STORE.completions);
     const meta = tx.objectStore(STORE.meta);
     changes.putTasks?.forEach((task) => tasks.put(task));
     changes.deleteTaskIds?.forEach((id) => tasks.delete(id));
+    changes.putPackages?.forEach((workPackage) => packages.put(workPackage));
+    changes.deletePackageIds?.forEach((id) => packages.delete(id));
     changes.putAreas?.forEach((area) => areas.put(area));
     changes.deleteAreaIds?.forEach((id) => areas.delete(id));
     changes.putCompletions?.forEach((completion) => completions.put(completion));
@@ -159,6 +186,7 @@ export async function openRepository(
     const done = transactionDone(tx);
     for (const store of ALL_STORES) tx.objectStore(store).clear();
     data.tasks.forEach((task) => tx.objectStore(STORE.tasks).put(task));
+    data.packages.forEach((workPackage) => tx.objectStore(STORE.packages).put(workPackage));
     data.areas.forEach((area) => tx.objectStore(STORE.areas).put(area));
     data.completions.forEach((completion) => tx.objectStore(STORE.completions).put(completion));
     const meta = tx.objectStore(STORE.meta);

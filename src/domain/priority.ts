@@ -1,6 +1,6 @@
 import { compareDates, daysBetween } from './dates';
 import { missedOccurrences } from './recurrence';
-import type { Importance, IsoDate, Task } from './types';
+import type { Importance, IsoDate, Recurrence } from './types';
 
 /**
  * Dynamische Priorität.
@@ -23,7 +23,7 @@ export const PRIORITY_WEIGHTS = {
 
 /** Überfälligkeitsbonus am Tag `day` (0, wenn nicht überfällig). */
 export function overdueBonus(
-  task: Pick<Task, 'recurrence'>,
+  task: { recurrence: Recurrence },
   dueDate: IsoDate,
   day: IsoDate,
 ): number {
@@ -41,15 +41,17 @@ export function overdueBonus(
  * immer dieselbe Priorität, unabhängig von App-Starts oder Neuberechnungen.
  */
 export function computePriority(
-  task: Pick<Task, 'importance' | 'recurrence'>,
+  task: { importance: Importance; recurrence: Recurrence },
   dueDate: IsoDate,
   day: IsoDate,
 ): number {
   return PRIORITY_WEIGHTS.base[task.importance] + overdueBonus(task, dueDate, day);
 }
 
-export interface RankedTask {
-  task: Task;
+/** Gemeinsame Sortierschlüssel für Aufgaben und Arbeitspakete. */
+export interface Ranked {
+  id: string;
+  createdAt: string;
   dueDate: IsoDate;
   priority: number;
 }
@@ -58,10 +60,10 @@ export interface RankedTask {
  * Stabile Sortierung: höhere Priorität zuerst, dann früher fällig, dann früher
  * angelegt, zuletzt nach ID (deterministisch).
  */
-export function compareRanked(a: RankedTask, b: RankedTask): number {
+export function compareRanked(a: Ranked, b: Ranked): number {
   if (a.priority !== b.priority) return b.priority - a.priority;
   const byDue = compareDates(a.dueDate, b.dueDate);
   if (byDue !== 0) return byDue;
-  if (a.task.createdAt !== b.task.createdAt) return a.task.createdAt < b.task.createdAt ? -1 : 1;
-  return a.task.id < b.task.id ? -1 : a.task.id > b.task.id ? 1 : 0;
+  if (a.createdAt !== b.createdAt) return a.createdAt < b.createdAt ? -1 : 1;
+  return a.id < b.id ? -1 : a.id > b.id ? 1 : 0;
 }

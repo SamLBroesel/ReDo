@@ -9,6 +9,7 @@ import {
   weekdayShort,
 } from '../domain/dates';
 import type { IsoDate } from '../domain/types';
+import { itemTaskCount } from '../domain/planner';
 import { DayPlanView } from './DayPlanView';
 import { minutesLabel } from './format';
 
@@ -53,7 +54,10 @@ export function PreviewView({ state }: { state: AppState }) {
       <nav class="day-strip" aria-label="Tag auswählen">
         {preview.map((dayPlan) => {
           const diff = daysBetween(today, dayPlan.day);
-          const count = dayPlan.budgeted.length + dayPlan.oneTime.length;
+          const count = [...dayPlan.budgeted, ...dayPlan.oneTime].reduce(
+            (sum, item) => sum + itemTaskCount(item),
+            0,
+          );
           const isSelected = dayPlan.day === selected;
           return (
             <button

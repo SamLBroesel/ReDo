@@ -11,7 +11,7 @@ Kommuniziere auf Deutsch, knapp und verständlich. Oberfläche und Beschriftunge
 Die folgenden Pfade beziehen sich auf das Projektverzeichnis, in dem diese Datei liegt:
 
 1. `docs/README.md` — Dokumentübersicht und Statusbegriffe.
-2. `docs/FUNKTIONSUMFANG.md` — bestätigte Anforderungen F01–F35 und Prüffälle.
+2. `docs/FUNKTIONSUMFANG.md` — bestätigte Anforderungen F01–F36 und Prüffälle.
 3. `docs/PLANUNGSREGELN.md` — maßgebliche Fachlogik.
 4. `docs/VERLAUF-UND-STATISTIK.md` — echte Erledigungen und Bonusstatistik.
 5. `docs/DATENSICHERUNG.md` — vollständige lokale Sicherung und Wiederherstellung.
@@ -42,6 +42,7 @@ Zusätzlich vorhandene Repository-Anweisungen und bestehende Projektkonventionen
 - Jede Aufgabe kann höchstens einmal offen sein. Verpasste Wiederholungen erzeugen niemals weitere offene Kopien.
 - Bereich löschen: Aufgaben behalten, Zuordnung entfernen.
 - Aufgabe löschen: nicht weiter einplanen, bisherigen echten Erledigungsverlauf und dessen Statistik- und Budgetbeiträge erhalten.
+- Arbeitspakete (F36, PLANUNGSREGELN.md §13): Rhythmus, Fälligkeit und Wichtigkeit vom Paket; Aufgaben einzeln abhaken; neue Runde erst nach allen Aufgaben; im Budget ganz oder gar nicht; einmalige Pakete folgen den Regeln einmaliger Aufgaben.
 
 ### Wiederholung und Priorität
 

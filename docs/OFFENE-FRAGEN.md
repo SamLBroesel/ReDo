@@ -168,6 +168,10 @@ Soll ein Import den vorhandenen Datenbestand nach Bestätigung vollständig erse
 
 **Bestätigte Entscheidung:** Der bisherige tatsächliche Erledigungsverlauf bleibt erhalten. Vergangene Statistiken und bereits verbrauchtes Budget verändern sich durch Löschen der aktiven Aufgabe nicht. Die gelöschte Aufgabe wird nicht mehr geplant. Sicherungen müssen auch diese weiterhin relevanten Erledigungen enthalten.
 
+### Q26 — Arbeitspakete
+
+**Bestätigte Entscheidung (8. Dezember 2026):** Aufgaben lassen sich zu Arbeitspaketen zusammenfassen, die immer gemeinsam aktiviert und einzeln abgehakt werden. Rhythmus, Fälligkeit und Wichtigkeit kommen vom Paket. Die nächste Runde beginnt erst, wenn alle Aufgaben erledigt sind. Im Zeitbudget wird das Paket ganz oder gar nicht eingeplant. Einmalige Pakete sind ebenfalls möglich. Siehe PLANUNGSREGELN.md §13 und F36.
+
 Hinweis zur Nummerierung: Diese Q-IDs sind stabile Dokument-Referenzen und entsprechen nicht durchgehend den fortlaufenden Gesprächsnummern. Die Gesprächsantworten 26–30 sind in Q08, Q22, Q24, Q20 und Q25 übernommen.
 
 ## Entscheidungsprotokoll
@@ -200,3 +204,4 @@ Hinweis zur Nummerierung: Diese Q-IDs sind stabile Dokument-Referenzen und entsp
 | Q23 | Vollständige Sicherung; Import ersetzt nach Prüfung und Bestätigung, kein Zusammenführen | Bestätigt |
 | Q24 | Historische geschätzte Dauer je Erledigung erhalten; keine rückwirkende Änderung von Statistik oder Budget | Bestätigt |
 | Q25 | Erledigungsverlauf bei Löschen einer Aufgabe erhalten; Statistik und verbrauchtes Budget unverändert lassen | Bestätigt |
+| Q26 | Arbeitspakete: Rhythmus, Fälligkeit und Wichtigkeit vom Paket; einzeln abhaken; neue Runde nach allen Aufgaben; Budget ganz oder gar nicht; auch einmalig | Bestätigt; Verwaltungsdetails als Annahmen A19–A25 |

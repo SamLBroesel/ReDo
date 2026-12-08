@@ -237,6 +237,7 @@ function Backup({ state }: { state: AppState }) {
                   {countLabel(pending.summary.tasks, 'Aufgabe', 'Aufgaben')} (
                   {pending.summary.openTasks} offen)
                 </li>
+                <li>{countLabel(pending.summary.packages, 'Arbeitspaket', 'Arbeitspakete')}</li>
                 <li>{countLabel(pending.summary.areas, 'Bereich', 'Bereiche')}</li>
                 <li>
                   {countLabel(pending.summary.completions, 'Erledigung', 'Erledigungen')} im Verlauf

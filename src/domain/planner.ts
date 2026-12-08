@@ -1,11 +1,15 @@
 import { budgetForDay, budgetStatus, consumedMinutes, type BudgetStatus } from './budget';
 import { addDays, dayRange } from './dates';
-import { compareRanked, computePriority, type RankedTask } from './priority';
+import { compareRanked, computePriority, type Ranked } from './priority';
 import { isRecurring, nextDueDate } from './recurrence';
-import type { AppData, IsoDate, Task } from './types';
+import type { AppData, IsoDate, Task, WorkPackage } from './types';
 
 /**
  * Tagesplanung und 14-Tage-Vorschau.
+ *
+ * Planbare Einheiten sind eigenständige Aufgaben und Arbeitspakete. Ein Paket
+ * wird als Ganzes geplant (Dauer = Summe seiner in der laufenden Runde noch
+ * offenen Aufgaben); seine Aufgaben werden einzeln abgehakt.
  *
  * Alle Funktionen sind rein: Sie lesen den übergebenen Datenstand und
  * verändern ihn nie. Simulierte Erledigungen der Vorschau leben ausschließlich
@@ -14,25 +18,43 @@ import type { AppData, IsoDate, Task } from './types';
 
 export const PREVIEW_DAYS = 14;
 
-/** Offener Zustand einer Aufgabe – real oder in der Vorschau simuliert. */
-export interface TaskState {
+/** Offener Zustand einer Aufgabe oder eines Pakets – real oder in der Vorschau simuliert. */
+export interface UnitState {
   dueDate: IsoDate;
   done: boolean;
 }
 
-export interface PlannedTask extends RankedTask {
+interface PlannedBase extends Ranked {
   /** Fälligkeit liegt vor dem betrachteten Tag. */
   overdue: boolean;
+  /** Geplante Dauer: Aufgabe bzw. Summe der offenen Paketaufgaben. */
+  durationMinutes: number;
 }
+
+export interface PlannedTask extends PlannedBase {
+  kind: 'task';
+  task: Task;
+}
+
+export interface PlannedPackage extends PlannedBase {
+  kind: 'package';
+  package: WorkPackage;
+  /** In der laufenden Runde noch offene Aufgaben des Pakets, in Anlagereihenfolge. */
+  members: Task[];
+  /** Anzahl aller Aufgaben des Pakets. */
+  totalMembers: number;
+}
+
+export type PlannedItem = PlannedTask | PlannedPackage;
 
 export interface DayPlan {
   day: IsoDate;
-  /** Automatisch ausgewählte wiederkehrende Aufgaben innerhalb des Budgets. */
-  budgeted: PlannedTask[];
-  /** Fällige einmalige Aufgaben, zusätzlich und außerhalb des Budgets. */
-  oneTime: PlannedTask[];
-  /** Fällige wiederkehrende Aufgaben, die nicht mehr ins Budget passen. */
-  furtherDue: PlannedTask[];
+  /** Automatisch ausgewählte wiederkehrende Einheiten innerhalb des Budgets. */
+  budgeted: PlannedItem[];
+  /** Fällige einmalige Aufgaben und Pakete, zusätzlich und außerhalb des Budgets. */
+  oneTime: PlannedItem[];
+  /** Fällige wiederkehrende Einheiten, die nicht mehr ins Budget passen. */
+  furtherDue: PlannedItem[];
   budget: BudgetStatus;
   budgetedMinutes: number;
   oneTimeMinutes: number;
@@ -42,65 +64,111 @@ export interface DayPlan {
 
 export interface PlanDayInput {
   tasks: readonly Task[];
+  packages?: readonly WorkPackage[];
   day: IsoDate;
   budgetMinutes: number;
   /** Bereits durch tatsächliche Erledigungen an diesem Tag verbrauchte Minuten. */
   consumedMinutes: number;
-  /** Optional: abweichender (simulierter) Zustand je Aufgaben-ID. */
-  states?: ReadonlyMap<string, TaskState>;
+  /** Optional: abweichender (simulierter) Zustand je Aufgaben- bzw. Paket-ID. */
+  states?: ReadonlyMap<string, UnitState>;
 }
 
-function stateOf(task: Task, states?: ReadonlyMap<string, TaskState>): TaskState {
-  return states?.get(task.id) ?? { dueDate: task.dueDate, done: task.done };
+function stateOf(
+  unit: { id: string; dueDate: IsoDate; done: boolean },
+  states?: ReadonlyMap<string, UnitState>,
+): UnitState {
+  return states?.get(unit.id) ?? { dueDate: unit.dueDate, done: unit.done };
 }
 
-function sumMinutes(items: readonly PlannedTask[]): number {
-  return items.reduce((sum, item) => sum + item.task.durationMinutes, 0);
+function sumMinutes(items: readonly PlannedItem[]): number {
+  return items.reduce((sum, item) => sum + item.durationMinutes, 0);
+}
+
+/** Aufgaben eines Pakets in Anlagereihenfolge. */
+export function packageMembers(tasks: readonly Task[], packageId: string): Task[] {
+  return tasks
+    .filter((task) => task.packageId === packageId)
+    .sort((a, b) =>
+      a.createdAt !== b.createdAt ? (a.createdAt < b.createdAt ? -1 : 1) : a.id < b.id ? -1 : 1,
+    );
+}
+
+/** Ermittelt alle an `day` fälligen, offenen Einheiten mit Priorität. */
+function availableUnits(input: PlanDayInput): PlannedItem[] {
+  const { tasks, packages = [], day, states } = input;
+  const units: PlannedItem[] = [];
+
+  for (const task of tasks) {
+    if (task.packageId !== null) continue;
+    const state = stateOf(task, states);
+    if (state.done || state.dueDate > day) continue;
+    units.push({
+      kind: 'task',
+      task,
+      id: task.id,
+      createdAt: task.createdAt,
+      dueDate: state.dueDate,
+      priority: computePriority(task, state.dueDate, day),
+      overdue: state.dueDate < day,
+      durationMinutes: task.durationMinutes,
+    });
+  }
+
+  for (const workPackage of packages) {
+    const state = stateOf(workPackage, states);
+    if (state.done || state.dueDate > day) continue;
+    const all = packageMembers(tasks, workPackage.id);
+    const members = all.filter((task) => !stateOf(task, states).done);
+    if (members.length === 0) continue;
+    units.push({
+      kind: 'package',
+      package: workPackage,
+      members,
+      totalMembers: all.length,
+      id: workPackage.id,
+      createdAt: workPackage.createdAt,
+      dueDate: state.dueDate,
+      priority: computePriority(workPackage, state.dueDate, day),
+      overdue: state.dueDate < day,
+      durationMinutes: members.reduce((sum, task) => sum + task.durationMinutes, 0),
+    });
+  }
+  return units;
+}
+
+export function isRecurringItem(item: PlannedItem): boolean {
+  return isRecurring(item.kind === 'task' ? item.task.recurrence : item.package.recurrence);
 }
 
 /**
  * Plan für einen Tag:
- * 1. verfügbare Aufgaben bestimmen (offen und spätestens an `day` fällig),
+ * 1. verfügbare Einheiten bestimmen (offen und spätestens an `day` fällig),
  * 2. nach dynamischer Priorität sortieren,
- * 3. wiederkehrende Aufgaben in dieser Reihenfolge übernehmen, solange ihre
+ * 3. wiederkehrende Einheiten in dieser Reihenfolge übernehmen, solange ihre
  *    gesamte Dauer in die Restzeit passt; nicht passende auslassen und weitersuchen.
- * Einmalige Aufgaben werden unabhängig vom Budget zusätzlich ausgewiesen.
+ *    Ein Paket passt nur ganz oder gar nicht.
+ * Einmalige Aufgaben und Pakete werden unabhängig vom Budget zusätzlich ausgewiesen.
  */
 export function planDay(input: PlanDayInput): DayPlan {
-  const { tasks, day, states } = input;
-  const recurring: PlannedTask[] = [];
-  const oneTime: PlannedTask[] = [];
-
-  for (const task of tasks) {
-    const state = stateOf(task, states);
-    if (state.done || state.dueDate > day) continue;
-    const planned: PlannedTask = {
-      task,
-      dueDate: state.dueDate,
-      priority: computePriority(task, state.dueDate, day),
-      overdue: state.dueDate < day,
-    };
-    (isRecurring(task.recurrence) ? recurring : oneTime).push(planned);
-  }
-
-  recurring.sort(compareRanked);
-  oneTime.sort(compareRanked);
+  const units = availableUnits(input);
+  const recurring = units.filter(isRecurringItem).sort(compareRanked);
+  const oneTime = units.filter((item) => !isRecurringItem(item)).sort(compareRanked);
 
   const status = budgetStatus(input.budgetMinutes, input.consumedMinutes);
   let remaining = status.available;
-  const budgeted: PlannedTask[] = [];
-  const furtherDue: PlannedTask[] = [];
-  for (const planned of recurring) {
-    if (planned.task.durationMinutes <= remaining) {
-      budgeted.push(planned);
-      remaining -= planned.task.durationMinutes;
+  const budgeted: PlannedItem[] = [];
+  const furtherDue: PlannedItem[] = [];
+  for (const item of recurring) {
+    if (item.durationMinutes <= remaining) {
+      budgeted.push(item);
+      remaining -= item.durationMinutes;
     } else {
-      furtherDue.push(planned);
+      furtherDue.push(item);
     }
   }
 
   return {
-    day,
+    day: input.day,
     budgeted,
     oneTime,
     furtherDue,
@@ -112,17 +180,48 @@ export function planDay(input: PlanDayInput): DayPlan {
 }
 
 export interface PreviewInput {
-  data: Pick<AppData, 'tasks' | 'completions' | 'budget'>;
+  data: Pick<AppData, 'tasks' | 'completions' | 'budget'> & { packages?: AppData['packages'] };
   today: IsoDate;
   assumeCompletion: boolean;
   days?: number;
+}
+
+/** Simuliert in der Vorschau die Erledigung einer Einheit am Tag `day`. */
+function simulateCompletion(
+  item: PlannedItem,
+  day: IsoDate,
+  tasks: readonly Task[],
+  simulated: Map<string, UnitState>,
+): void {
+  if (item.kind === 'task') {
+    simulated.set(
+      item.task.id,
+      isRecurring(item.task.recurrence)
+        ? { dueDate: nextDueDate(item.task.recurrence, item.dueDate, day), done: false }
+        : { dueDate: item.dueDate, done: true },
+    );
+    return;
+  }
+  const { package: workPackage } = item;
+  if (isRecurring(workPackage.recurrence)) {
+    // Runde abgeschlossen: neue Fälligkeit, alle Aufgaben wieder offen.
+    simulated.set(workPackage.id, {
+      dueDate: nextDueDate(workPackage.recurrence, item.dueDate, day),
+      done: false,
+    });
+    for (const member of packageMembers(tasks, workPackage.id)) {
+      simulated.set(member.id, { dueDate: member.dueDate, done: false });
+    }
+  } else {
+    simulated.set(workPackage.id, { dueDate: item.dueDate, done: true });
+  }
 }
 
 /**
  * Vorschau ab heute (heute plus 13 weitere Tage).
  *
  * Modus A (assumeCompletion = true): Budgetiert ausgewählte wiederkehrende
- * Aufgaben und angezeigte einmalige Aufgaben gelten für die folgenden Tage
+ * Einheiten und angezeigte einmalige Einheiten gelten für die folgenden Tage
  * als am jeweiligen Tag erledigt – nur im simulierten Zustand. „Weitere fällige
  * Aufgaben“ gelten nicht als erledigt.
  *
@@ -134,26 +233,20 @@ export interface PreviewInput {
  */
 export function buildPreview(input: PreviewInput): DayPlan[] {
   const { data, today, assumeCompletion } = input;
-  const activeTasks = data.tasks;
-  const simulated = new Map<string, TaskState>();
+  const simulated = new Map<string, UnitState>();
 
   return dayRange(today, input.days ?? PREVIEW_DAYS).map((day) => {
     const plan = planDay({
-      tasks: activeTasks,
+      tasks: data.tasks,
+      packages: data.packages ?? [],
       day,
       budgetMinutes: budgetForDay(data.budget, day),
       consumedMinutes: day === today ? consumedMinutes(data.completions, day) : 0,
       states: assumeCompletion ? simulated : undefined,
     });
     if (assumeCompletion) {
-      for (const planned of plan.budgeted) {
-        simulated.set(planned.task.id, {
-          dueDate: nextDueDate(planned.task.recurrence, planned.dueDate, day),
-          done: false,
-        });
-      }
-      for (const planned of plan.oneTime) {
-        simulated.set(planned.task.id, { dueDate: planned.dueDate, done: true });
+      for (const item of [...plan.budgeted, ...plan.oneTime]) {
+        simulateCompletion(item, day, data.tasks, simulated);
       }
     }
     return plan;
@@ -169,4 +262,14 @@ export function planToday(data: PreviewInput['data'], today: IsoDate): DayPlan {
 
 export function lastPreviewDay(today: IsoDate, days: number = PREVIEW_DAYS): IsoDate {
   return addDays(today, days - 1);
+}
+
+/** Anzeigename einer Einheit. */
+export function itemName(item: PlannedItem): string {
+  return item.kind === 'task' ? item.task.name : item.package.name;
+}
+
+/** Anzahl abhakbarer Zeilen einer Einheit. */
+export function itemTaskCount(item: PlannedItem): number {
+  return item.kind === 'task' ? 1 : item.members.length;
 }
