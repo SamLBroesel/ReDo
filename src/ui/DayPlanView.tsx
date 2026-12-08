@@ -57,6 +57,28 @@ function CheckButton({ task, isToday }: { task: Task; isToday: boolean }) {
   );
 }
 
+/** Wegklicken: Termin ist nicht nötig – keine Erledigung, kein Budget, keine Statistik. */
+function SkipButton({ task }: { task: Task }) {
+  const [busy, setBusy] = useState(false);
+  const label = `„${task.name}“ wegklicken (nicht nötig)`;
+  return (
+    <button
+      type="button"
+      class="icon-button"
+      aria-label={label}
+      title={label}
+      disabled={busy}
+      onClick={async () => {
+        setBusy(true);
+        await actions.skipTask(task.id);
+        setBusy(false);
+      }}
+    >
+      <Icon name="close" />
+    </button>
+  );
+}
+
 function ImportanceChip({ importance }: { importance: Importance }) {
   if (importance === 'normal') return null;
   return <span class={`chip chip--${importance}`}>{IMPORTANCE_LABEL[importance]}</span>;
@@ -93,10 +115,15 @@ function TaskItem({ item, day, isToday, areaName, reorder }: ItemProps) {
           {area && <span class="chip">{area}</span>}
           <ImportanceChip importance={task.importance} />
           <OverdueChip item={item} day={day} />
+          {item.iterations > 1 && (
+            <span class="chip chip--stack">
+              Durchgang {item.iteration} von {item.iterations}
+            </span>
+          )}
         </span>
         <span class="task__recurrence">{recurrenceLabel(task.recurrence)}</span>
       </div>
-      {reorder && <ReorderButtons reorder={reorder} />}
+      {reorder ? <ReorderButtons reorder={reorder} /> : <SkipButton task={task} />}
     </li>
   );
 }
@@ -139,6 +166,7 @@ function PackageItem({ item, day, isToday, areaName, reorder }: ItemProps) {
                   {area && <span class="chip">{area}</span>}
                 </span>
               </div>
+              {!reorder && <SkipButton task={task} />}
             </li>
           );
         })}
@@ -228,6 +256,7 @@ export function DayPlanView({ plan, today, areas, allowReorder }: DayPlanViewPro
       {!isToday && (
         <p class="hint">
           <Icon name="info" size={18} /> Abhaken zählt als echte Erledigung <strong>heute</strong>.
+          Wegklicken (✕) gilt ebenfalls ab heute.
         </p>
       )}
 

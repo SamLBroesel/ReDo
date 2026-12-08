@@ -2,6 +2,7 @@ import { budgetForDay, budgetStatus, consumedMinutes, type BudgetStatus } from '
 import { addDays, dayRange } from './dates';
 import { compareRanked, computePriority, type Ranked } from './priority';
 import { isRecurring, nextDueDate } from './recurrence';
+import { dueDateAfterIteration, openIterationDueDates } from './stacking';
 import type { AppData, IsoDate, Task, WorkPackage } from './types';
 
 /**
@@ -34,6 +35,9 @@ interface PlannedBase extends Ranked {
 export interface PlannedTask extends PlannedBase {
   kind: 'task';
   task: Task;
+  /** Durchgang (1 = ältester) und Anzahl offener Durchgänge; ohne Stapeln 1 von 1. */
+  iteration: number;
+  iterations: number;
 }
 
 export interface PlannedPackage extends PlannedBase {
@@ -101,16 +105,23 @@ function availableUnits(input: PlanDayInput): PlannedItem[] {
   for (const task of tasks) {
     if (task.packageId !== null) continue;
     const state = stateOf(task, states);
-    if (state.done || state.dueDate > day) continue;
-    units.push({
-      kind: 'task',
-      task,
-      id: task.id,
-      createdAt: task.createdAt,
-      dueDate: state.dueDate,
-      priority: computePriority(task, state.dueDate, day),
-      overdue: state.dueDate < day,
-      durationMinutes: task.durationMinutes,
+    if (state.done) continue;
+    // Stapelnde Aufgaben: jeder offene Durchgang ist eine eigene Einheit mit
+    // eigener Fälligkeit; Priorität und Überfälligkeit gelten je Durchgang.
+    const dueDates = openIterationDueDates(task, state.dueDate, day);
+    dueDates.forEach((dueDate, index) => {
+      units.push({
+        kind: 'task',
+        task,
+        id: dueDates.length > 1 ? `${task.id}#${index + 1}` : task.id,
+        createdAt: task.createdAt,
+        dueDate,
+        priority: computePriority(task, dueDate, day),
+        overdue: dueDate < day,
+        durationMinutes: task.durationMinutes,
+        iteration: index + 1,
+        iterations: dueDates.length,
+      });
     });
   }
 
@@ -194,11 +205,15 @@ function simulateCompletion(
   simulated: Map<string, UnitState>,
 ): void {
   if (item.kind === 'task') {
+    const { task } = item;
+    // Aktueller (ggf. schon simulierter) Stand – mehrere Durchgänge desselben
+    // Tages werden nacheinander erledigt.
+    const state = stateOf(task, simulated);
     simulated.set(
-      item.task.id,
-      isRecurring(item.task.recurrence)
-        ? { dueDate: nextDueDate(item.task.recurrence, item.dueDate, day), done: false }
-        : { dueDate: item.dueDate, done: true },
+      task.id,
+      isRecurring(task.recurrence)
+        ? { dueDate: dueDateAfterIteration(task, state.dueDate, day), done: false }
+        : { dueDate: state.dueDate, done: true },
     );
     return;
   }

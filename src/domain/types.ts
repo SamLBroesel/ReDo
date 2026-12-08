@@ -60,6 +60,13 @@ export interface Task {
    * `importance`, `recurrence` und `dueDate` der Aufgabe werden dann nicht verwendet.
    */
   packageId: string | null;
+  /**
+   * Stapeln: Verpasste Wiederholungen verfallen nicht, sondern kommen als
+   * weitere offene Durchgänge hinzu (nur eigenständige wiederkehrende Aufgaben).
+   */
+  stacking: boolean;
+  /** Höchstzahl gleichzeitig offener Durchgänge beim Stapeln; `null` = ohne eigene Grenze. */
+  stackMax: number | null;
   createdAt: string;
   updatedAt: string;
 }
@@ -83,7 +90,8 @@ export interface WorkPackage {
 }
 
 /**
- * Eine tatsächliche Erledigung. Unabhängig von der Aufgabe gespeichert, damit
+ * Eine tatsächliche Erledigung – oder ein weggeklickter, nicht nötiger Termin
+ * (`skipped`). Unabhängig von der Aufgabe gespeichert, damit
  * Verlauf, Statistik und verbrauchtes Budget auch nach Löschen der Aufgabe erhalten bleiben.
  */
 export interface Completion {
@@ -110,6 +118,11 @@ export interface Completion {
   /** Zustand des Pakets vor dem Abhaken (nur bei Paketaufgaben). */
   previousPackageDueDate: IsoDate | null;
   previousPackageDone: boolean | null;
+  /**
+   * Weggeklickt („nicht nötig“): Der Termin gilt als abgeschlossen, zählt aber
+   * weder zum Budget noch zur Statistik.
+   */
+  skipped: boolean;
 }
 
 export interface BudgetSettings {
@@ -136,6 +149,8 @@ export interface AppData {
 export const MAX_DURATION_MINUTES = 24 * 60;
 export const MAX_BUDGET_MINUTES = 24 * 60;
 export const MAX_INTERVAL = 999;
+/** Obergrenze gleichzeitig offener Durchgänge einer stapelnden Aufgabe. */
+export const MAX_STACK = 99;
 
 export function createEmptyData(): AppData {
   return {

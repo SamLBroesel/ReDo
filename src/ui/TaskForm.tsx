@@ -1,7 +1,7 @@
 import { useState } from 'preact/hooks';
 import { actions } from '../app/store';
 import { validateTaskInput, type TaskInput } from '../domain/operations';
-import type { Area, IsoDate, Task, WorkPackage } from '../domain/types';
+import { MAX_STACK, type Area, type IsoDate, type Task, type WorkPackage } from '../domain/types';
 import { Dialog, parseWholeNumber } from './components';
 import { ScheduleFields, recurrenceOf, scheduleFrom, type ScheduleState } from './ScheduleFields';
 
@@ -12,6 +12,9 @@ interface FormState {
   packageId: string;
   duration: string;
   schedule: ScheduleState;
+  stacking: boolean;
+  /** Höchstzahl als Texteingabe; leer = ohne Grenze. */
+  stackMax: string;
 }
 
 const NEW_AREA = '__neu__';
@@ -43,11 +46,14 @@ export function TaskForm({
     packageId: task ? (task.packageId ?? '') : (presetPackageId ?? ''),
     duration: task ? String(task.durationMinutes) : '15',
     schedule: scheduleFrom(task, today),
+    stacking: task?.stacking ?? false,
+    stackMax: task?.stackMax != null ? String(task.stackMax) : '',
   }));
   const [errors, setErrors] = useState<string[]>([]);
   const [saving, setSaving] = useState(false);
   const update = (patch: Partial<FormState>) => setForm((current) => ({ ...current, ...patch }));
   const inPackage = form.packageId !== '';
+  const canStack = !inPackage && form.schedule.kind !== 'once';
 
   const changePackage = (packageId: string) => {
     // Verlässt die Aufgabe ein Paket, übernimmt sie dessen Rhythmus als Vorschlag.
@@ -67,6 +73,11 @@ export function TaskForm({
     recurrence: recurrenceOf(form.schedule),
     dueDate: form.schedule.dueDate,
     packageId: inPackage ? form.packageId : null,
+    stacking: canStack && form.stacking,
+    stackMax:
+      canStack && form.stacking && form.stackMax.trim() !== ''
+        ? (parseWholeNumber(form.stackMax) ?? Number.NaN)
+        : null,
   });
 
   const submit = async (event: Event) => {
@@ -208,6 +219,42 @@ export function TaskForm({
             dueLabel={task ? 'Nächste Fälligkeit' : 'Erstmals fällig am'}
             onceHint="Einmalige Aufgabe: erscheint ab Fälligkeit zusätzlich zum Zeitbudget."
           />
+        )}
+
+        {canStack && (
+          <>
+            <label class="switch">
+              <input
+                type="checkbox"
+                role="switch"
+                checked={form.stacking}
+                onChange={(event) => update({ stacking: event.currentTarget.checked })}
+              />
+              <span class="switch__track" aria-hidden="true" />
+              <span class="switch__text">
+                <strong>Verpasste Wiederholungen stapeln</strong>
+                <small>
+                  Nicht Erledigtes verfällt nicht: Jeder verpasste Termin kommt als weiterer
+                  Durchgang hinzu (z. B. Wäsche waschen).
+                </small>
+              </span>
+            </label>
+            {form.stacking && (
+              <label class="field">
+                <span class="field__label">Höchstens gleichzeitig offen (optional)</span>
+                <input
+                  type="number"
+                  inputMode="numeric"
+                  min={2}
+                  max={MAX_STACK}
+                  step={1}
+                  value={form.stackMax}
+                  placeholder="ohne Grenze"
+                  onInput={(event) => update({ stackMax: event.currentTarget.value })}
+                />
+              </label>
+            )}
+          </>
         )}
       </form>
     </Dialog>

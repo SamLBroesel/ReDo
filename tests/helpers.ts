@@ -21,6 +21,8 @@ export function makeTask(overrides: Partial<Task> & { recurrence?: Recurrence } 
     name: overrides.name ?? id,
     areaId: null,
     packageId: null,
+    stacking: false,
+    stackMax: null,
     durationMinutes: 10,
     importance: 'normal',
     recurrence: { kind: 'interval', every: 7, unit: 'day' },

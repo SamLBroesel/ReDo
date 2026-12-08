@@ -199,3 +199,26 @@ Löschen ist keine Rücknahme früherer Erledigungen. Die Datenhaltung muss Stat
 - **Rückgängig:** Wie §11, je Aufgabe. Wird die rundenabschließende Aufgabe zurückgenommen, gilt wieder die vorherige Paketfälligkeit; die anderen Aufgaben bleiben in der laufenden Runde erledigt.
 
 Umsetzungsdetails, die nicht ausdrücklich bestätigt sind (Auflösen eines Pakets, Herausnehmen oder Löschen einzelner Aufgaben, leere Pakete), stehen in IMPLEMENTIERUNGSANNAHMEN.md (A19–A25).
+
+## 14. Stapelnde Aufgaben
+
+**Bestätigt (8. Dezember 2026):** Eine wiederkehrende Aufgabe kann optional stapeln. Das ist eine bewusste Ausnahme von der Regel „höchstens einmal offen“ (F23, Q14) und gilt nur für Aufgaben mit dieser Option.
+
+- **Durchgänge:** Wird die Aufgabe nicht erledigt, verfällt der Termin nicht. Jeder weitere Wiederholungstermin bis zum betrachteten Tag bringt einen zusätzlichen offenen Durchgang. Beispiel: „Wäsche waschen“ jeden Dienstag, am 1.12. nicht erledigt → am 8.12. zwei Durchgänge.
+- **Zeitbudget je Durchgang:** Jeder Durchgang ist eine eigene Einheit der Auswahl nach §6. Es werden so viele Durchgänge eingeplant, wie ins Budget passen; die übrigen stehen unter „Weitere fällige Aufgaben“. Eine Aufgabe kann dadurch mehrfach im selben Tagesplan erscheinen.
+- **Höchstzahl:** Optional je Aufgabe. Ohne Angabe gibt es keine eigene Grenze.
+- **Abhaken:** Jedes Abhaken erledigt einen Durchgang mit eigener Erledigung, festgehaltenen Minuten, Budgetverbrauch und Statistik. Nach dem letzten offenen Durchgang gilt die normale Wiederholungsregel nach §3.
+- **Vorschau:** Mit Erledigungsannahme gelten nur eingeplante Durchgänge als erledigt; nicht eingeplante bleiben für die Folgetage offen. Ohne Erledigungsannahme wächst der Stapel mit jedem verpassten Termin.
+
+Berechnungsdetails (Fälligkeit und Priorität je Durchgang, verfallende Durchgänge über der Höchstzahl, technische Obergrenze) stehen in IMPLEMENTIERUNGSANNAHMEN.md (A26–A29).
+
+## 15. Aufgaben wegklicken
+
+**Bestätigt (8. Dezember 2026):** Anstehende Aufgaben lassen sich wegklicken, wenn sie nicht nötig sind – etwa „Pappe wegbringen“, wenn keine Pappe da ist.
+
+- Weggeklickt ist **nicht erledigt**: kein Budgetverbrauch, keine Erledigung in der Statistik.
+- Der Termin rückt weiter **wie beim Abhaken** (§3, §10): bei Intervallen ab dem Tag des Wegklickens, bei Wochentagsregeln der nächste reguläre Termin. Eine einmalige Aufgabe ist danach abgeschlossen.
+- Bei stapelnden Aufgaben entfernt ein Klick **einen** Durchgang.
+- Unmittelbar danach lässt sich das Wegklicken wie eine Erledigung rückgängig machen (§11).
+
+Umsetzungsdetails (Speicherung, Arbeitspakete, Bedienung) stehen in IMPLEMENTIERUNGSANNAHMEN.md (A30–A33).

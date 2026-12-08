@@ -32,7 +32,9 @@ Ein lokaler Erledigungsverlauf wird bereits benötigt, um heute erledigte budget
 
 **Ergänzender technischer Vorschlag:** Auch Name, Raum und Budgetrelevanz zum Erledigungszeitpunkt als Momentaufnahme erhalten, damit spätere Änderungen oder Löschungen keine unbeabsichtigten Auswirkungen auf den Verlauf haben. Diese zusätzlichen Momentaufnahmen sind noch nicht ausdrücklich bestätigt. Beim Löschen eines Bereichs müssen die aktuellen Aufgaben erhalten und ohne Zuordnung weitergeführt werden; das ist bestätigt.
 
-Die Regel „jede Aufgabe höchstens einmal offen“ verhindert keine Historie mehrerer tatsächlicher Erledigungen derselben wiederkehrenden Aufgabe an verschiedenen Terminen.
+Die Regel „jede Aufgabe höchstens einmal offen“ verhindert keine Historie mehrerer tatsächlicher Erledigungen derselben wiederkehrenden Aufgabe an verschiedenen Terminen. Bei stapelnden Aufgaben (F37) ist jeder abgehakte Durchgang eine eigene Erledigung, auch mehrere am selben Tag.
+
+**Bestätigt (F38):** Weggeklickte Aufgaben sind keine Erledigungen. Sie zählen weder in der Statistik noch im Budget.
 
 ## Rückgängig und Korrekturen
 

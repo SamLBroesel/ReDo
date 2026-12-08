@@ -1,10 +1,12 @@
 import { isIsoDate } from './dates';
 import { isRecurring, nextDueDate } from './recurrence';
+import { dueDateAfterIteration } from './stacking';
 import {
   IMPORTANCES,
   MAX_BUDGET_MINUTES,
   MAX_DURATION_MINUTES,
   MAX_INTERVAL,
+  MAX_STACK,
   WEEKDAYS,
   type AppData,
   type Area,
@@ -138,6 +140,10 @@ export interface TaskInput {
    * Wiederholung und Fälligkeit gespeichert, aber nicht für die Planung verwendet.
    */
   packageId: string | null;
+  /** Verpasste Wiederholungen stapeln (nur eigenständige wiederkehrende Aufgaben). */
+  stacking: boolean;
+  /** Höchstzahl offener Durchgänge beim Stapeln oder `null` = ohne eigene Grenze. */
+  stackMax: number | null;
 }
 
 function isWholeNumberInRange(value: unknown, min: number, max: number): value is number {
@@ -187,7 +193,16 @@ export function validateTaskInput(
     else if (workPackage.done) errors.push('Das Arbeitspaket ist bereits abgeschlossen.');
   }
   errors.push(...validateRecurrence(input.recurrence));
+  if (input.stackMax !== null && !isWholeNumberInRange(input.stackMax, 2, MAX_STACK)) {
+    errors.push(`Die Höchstzahl beim Stapeln muss zwischen 2 und ${MAX_STACK} liegen.`);
+  }
   return errors;
+}
+
+/** Stapeln gilt nur für eigenständige wiederkehrende Aufgaben. */
+function stackingOf(input: TaskInput): Pick<Task, 'stacking' | 'stackMax'> {
+  const stacking = input.stacking && input.packageId === null && isRecurring(input.recurrence);
+  return { stacking, stackMax: stacking ? input.stackMax : null };
 }
 
 function normalizeRecurrence(recurrence: Recurrence): Recurrence {
@@ -219,6 +234,7 @@ export function createTask(
     dueDate: input.dueDate,
     done: false,
     packageId: input.packageId,
+    ...stackingOf(input),
     createdAt: now,
     updatedAt: now,
   };
@@ -297,6 +313,7 @@ export function updateTask(
     recurrence: normalizeRecurrence(input.recurrence),
     dueDate: input.dueDate,
     packageId: input.packageId,
+    ...stackingOf(input),
     done: packageChanged ? false : existing.done,
     updatedAt: now,
   };
@@ -341,6 +358,30 @@ export function completeTask(
   today: IsoDate,
   ctx: OperationContext,
 ): CompletionResult {
+  return finishTask(data, taskId, today, ctx, false);
+}
+
+/**
+ * Wegklicken („nicht nötig“) am Tag `today`: Der offene Termin – bei
+ * stapelnden Aufgaben ein Durchgang – ist erledigt wie beim Abhaken, ohne
+ * Budgetverbrauch und ohne Statistik. Der Eintrag dient dem Rückgängigmachen.
+ */
+export function skipTask(
+  data: AppData,
+  taskId: string,
+  today: IsoDate,
+  ctx: OperationContext,
+): CompletionResult {
+  return finishTask(data, taskId, today, ctx, true);
+}
+
+function finishTask(
+  data: AppData,
+  taskId: string,
+  today: IsoDate,
+  ctx: OperationContext,
+  skipped: boolean,
+): CompletionResult {
   const task = findTask(data, taskId);
   if (task.done) throw new DomainError('Die Aufgabe ist bereits erledigt.');
   const completedAt = ctx.now();
@@ -357,7 +398,7 @@ export function completeTask(
       day: today,
       completedAt,
       minutes: task.durationMinutes,
-      countsTowardBudget: recurring,
+      countsTowardBudget: recurring && !skipped,
       taskName: task.name,
       previousDueDate: task.dueDate,
       previousDone: false,
@@ -365,6 +406,7 @@ export function completeTask(
       completedPackageRound: roundCompleted,
       previousPackageDueDate: workPackage.dueDate,
       previousPackageDone: workPackage.done,
+      skipped,
     };
     const changes: ChangeSet = { putCompletions: [completion] };
     if (!roundCompleted) {
@@ -396,7 +438,7 @@ export function completeTask(
     day: today,
     completedAt,
     minutes: task.durationMinutes,
-    countsTowardBudget: recurring,
+    countsTowardBudget: recurring && !skipped,
     taskName: task.name,
     previousDueDate: task.dueDate,
     previousDone: task.done,
@@ -404,11 +446,12 @@ export function completeTask(
     completedPackageRound: false,
     previousPackageDueDate: null,
     previousPackageDone: null,
+    skipped,
   };
   const updated: Task = recurring
     ? {
         ...task,
-        dueDate: nextDueDate(task.recurrence, task.dueDate, today),
+        dueDate: dueDateAfterIteration(task, task.dueDate, today),
         updatedAt: completedAt,
       }
     : { ...task, done: true, updatedAt: completedAt };

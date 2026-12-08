@@ -286,6 +286,8 @@ describe('Arbeitspakete verwalten', () => {
       recurrence: { kind: 'once' } as Recurrence,
       dueDate: TUESDAY,
       packageId: created.package.id,
+      stacking: false,
+      stackMax: null,
     };
     data = createTask(data, input, ctx).data;
     expect(data.tasks[0]!.packageId).toBe(created.package.id);
@@ -335,6 +337,8 @@ describe('Arbeitspakete verwalten', () => {
         recurrence: { kind: 'once' },
         dueDate: TUESDAY,
         packageId: null,
+        stacking: false,
+        stackMax: null,
       },
       ctx,
       TUESDAY,

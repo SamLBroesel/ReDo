@@ -15,6 +15,7 @@ import {
   setAssumeCompletion,
   setBudgetException,
   setWeeklyBudget,
+  skipTask,
   undoCompletion,
   updateTask,
   type OperationContext,
@@ -161,6 +162,22 @@ function run(
   return task;
 }
 
+/** Abhaken oder Wegklicken mit anschließendem Rückgängig-Angebot. */
+function finish(taskId: string, operation: typeof completeTask): Promise<boolean> {
+  let completion: Completion | null = null;
+  return run(
+    (data) => {
+      const result = operation(data, taskId, localToday(), context);
+      completion = result.completion;
+      return result;
+    },
+    () => ({
+      today: localToday(),
+      undo: completion ? { completion, serial: ++serial } : null,
+    }),
+  );
+}
+
 export const actions = {
   createTask: (input: TaskInput) => run((data) => createTask(data, input, context)),
   updateTask: (taskId: string, input: TaskInput) =>
@@ -181,20 +198,10 @@ export const actions = {
   deletePackage: (packageId: string) => run((data) => deletePackage(data, packageId, context)),
 
   /** Tatsächliche Erledigung heute – auch aus einer zukünftigen Tagesansicht. */
-  completeTask: (taskId: string) => {
-    let completion: Completion | null = null;
-    return run(
-      (data) => {
-        const result = completeTask(data, taskId, localToday(), context);
-        completion = result.completion;
-        return result;
-      },
-      () => ({
-        today: localToday(),
-        undo: completion ? { completion, serial: ++serial } : null,
-      }),
-    );
-  },
+  completeTask: (taskId: string) => finish(taskId, completeTask),
+
+  /** Wegklicken („nicht nötig“): Termin entfällt ohne Budget und Statistik. */
+  skipTask: (taskId: string) => finish(taskId, skipTask),
 
   undo: () => {
     const offer = state.undo;

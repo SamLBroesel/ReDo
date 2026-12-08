@@ -14,11 +14,13 @@ export interface DayStatistic {
 /**
  * Tagesstatistik aus tatsächlichen Erledigungen, gruppiert nach tatsächlichem
  * Erledigungstag, neueste zuerst. Simulierte Erledigungen existieren nicht als
- * Datensätze und können daher nicht mitgezählt werden.
+ * Datensätze und können daher nicht mitgezählt werden. Weggeklickte Termine
+ * („nicht nötig“) sind keine Erledigungen und zählen nicht.
  */
 export function dailyStatistics(completions: readonly Completion[]): DayStatistic[] {
   const byDay = new Map<IsoDate, DayStatistic>();
   for (const completion of completions) {
+    if (completion.skipped) continue;
     const entry = byDay.get(completion.day) ?? {
       day: completion.day,
       count: 0,

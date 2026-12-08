@@ -21,6 +21,8 @@ const baseInput: TaskInput = {
   name: 'Müll rausbringen',
   areaId: null,
   packageId: null,
+  stacking: false,
+  stackMax: null,
   durationMinutes: 5,
   importance: 'normal',
   recurrence: { kind: 'weekdays', days: [4, 1] },

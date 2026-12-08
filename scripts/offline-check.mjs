@@ -240,6 +240,31 @@ try {
     'Paketaufgabe einzeln abhakbar, übrige Aufgabe bleibt offen',
   );
 
+  // ---------- Wegklicken und Stapeln (offline) ----------
+  await page
+    .getByRole('button', { name: '„Fensterbrett abwischen“ wegklicken (nicht nötig)' })
+    .click();
+  await page.getByText('„Fensterbrett abwischen“ entfällt').waitFor();
+  check(
+    !(await page.getByRole('button', { name: '„Fensterbrett abwischen“ erledigen' }).isVisible()),
+    'Wegklicken entfernt die Aufgabe ohne Erledigung',
+  );
+  await go('#/aufgaben/neu');
+  const stackDialog = page.getByRole('dialog', { name: 'Aufgabe hinzufügen' });
+  await stackDialog.getByLabel('Name', { exact: true }).fill('Wäsche waschen');
+  await stackDialog.getByLabel('Geschätzte Dauer (Minuten)').fill('5');
+  await stackDialog
+    .getByRole('switch', { name: /Verpasste Wiederholungen stapeln/ })
+    .check({ force: true });
+  await stackDialog.getByLabel('Höchstens gleichzeitig offen (optional)').fill('3');
+  await stackDialog.getByRole('button', { name: 'Speichern' }).click();
+  await stackDialog.waitFor({ state: 'hidden' });
+  await go('#/aufgaben');
+  check(
+    await page.getByText('stapelt (höchstens 3×)').isVisible(),
+    'Stapel-Option wird gespeichert und angezeigt',
+  );
+
   // ---------- Export (offline) ----------
   await go('#/einstellungen');
   const [download] = await Promise.all([
@@ -251,9 +276,10 @@ try {
   const exported = JSON.parse(await readFile(exportPath, 'utf8'));
   check(
     exported.format === 'redo-backup' &&
-      exported.data.tasks.length === 6 &&
+      exported.data.tasks.length === 7 &&
       exported.data.packages.length === 1 &&
-      exported.data.completions.length === 2,
+      exported.data.completions.length === 3 &&
+      exported.data.completions.filter((completion) => completion.skipped).length === 1,
     'Export enthält Aufgaben und echten Verlauf (offline)',
   );
 

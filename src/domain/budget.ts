@@ -16,7 +16,9 @@ export function budgetForDay(budget: BudgetSettings, day: IsoDate): number {
 export function consumedMinutes(completions: readonly Completion[], day: IsoDate): number {
   let sum = 0;
   for (const completion of completions) {
-    if (completion.day === day && completion.countsTowardBudget) sum += completion.minutes;
+    if (completion.day === day && completion.countsTowardBudget && !completion.skipped) {
+      sum += completion.minutes;
+    }
   }
   return sum;
 }

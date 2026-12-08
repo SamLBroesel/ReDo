@@ -37,9 +37,11 @@ function Toasts({ state }: { state: AppState }) {
       {undo && (
         <div class="toast toast--done" key={undo.serial}>
           <span class="toast__check" aria-hidden="true">
-            <Icon name="check" size={18} />
+            <Icon name={undo.completion.skipped ? 'close' : 'check'} size={18} />
           </span>
-          <span class="toast__text">„{undo.completion.taskName}“ erledigt</span>
+          <span class="toast__text">
+            „{undo.completion.taskName}“ {undo.completion.skipped ? 'entfällt' : 'erledigt'}
+          </span>
           <button type="button" class="toast__action" onClick={() => actions.undo()}>
             Rückgängig
           </button>

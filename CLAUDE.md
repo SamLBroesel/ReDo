@@ -11,7 +11,7 @@ Kommuniziere auf Deutsch, knapp und verständlich. Oberfläche und Beschriftunge
 Die folgenden Pfade beziehen sich auf das Projektverzeichnis, in dem diese Datei liegt:
 
 1. `docs/README.md` — Dokumentübersicht und Statusbegriffe.
-2. `docs/FUNKTIONSUMFANG.md` — bestätigte Anforderungen F01–F36 und Prüffälle.
+2. `docs/FUNKTIONSUMFANG.md` — bestätigte Anforderungen F01–F38 und Prüffälle.
 3. `docs/PLANUNGSREGELN.md` — maßgebliche Fachlogik.
 4. `docs/VERLAUF-UND-STATISTIK.md` — echte Erledigungen und Bonusstatistik.
 5. `docs/DATENSICHERUNG.md` — vollständige lokale Sicherung und Wiederherstellung.
@@ -39,7 +39,8 @@ Zusätzlich vorhandene Repository-Anweisungen und bestehende Projektkonventionen
 - Bereiche sind optional und selbst anlegbar. Aufgaben ohne Zuordnung sind gleichwertig nutzbar.
 - Dieselbe Tätigkeit in Bad und Wohnzimmer besteht aus unabhängig erledigbaren Aufgaben mit eigener Dauer und Wiederholung.
 - Standardfälligkeit ist heute, ein anderer erster Tag ist wählbar. Fälligkeit wird ohne Uhrzeit behandelt.
-- Jede Aufgabe kann höchstens einmal offen sein. Verpasste Wiederholungen erzeugen niemals weitere offene Kopien.
+- Jede Aufgabe kann höchstens einmal offen sein. Verpasste Wiederholungen erzeugen niemals weitere offene Kopien. Einzige Ausnahme: Aufgaben mit der Option „Stapeln“ (F37, PLANUNGSREGELN.md §14), deren verpasste Termine als weitere Durchgänge berechnet werden.
+- Wegklicken (F38, §15): Termin rückt weiter wie beim Abhaken, aber ohne Budget und Statistik.
 - Bereich löschen: Aufgaben behalten, Zuordnung entfernen.
 - Aufgabe löschen: nicht weiter einplanen, bisherigen echten Erledigungsverlauf und dessen Statistik- und Budgetbeiträge erhalten.
 - Arbeitspakete (F36, PLANUNGSREGELN.md §13): Rhythmus, Fälligkeit und Wichtigkeit vom Paket; Aufgaben einzeln abhaken; neue Runde erst nach allen Aufgaben; im Budget ganz oder gar nicht; einmalige Pakete folgen den Regeln einmaliger Aufgaben.

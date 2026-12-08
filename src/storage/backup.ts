@@ -4,6 +4,7 @@ import {
   IMPORTANCES,
   MAX_BUDGET_MINUTES,
   MAX_DURATION_MINUTES,
+  MAX_STACK,
   type AppData,
   type Area,
   type BudgetSettings,
@@ -124,6 +125,11 @@ function readTask(value: unknown, index: number, c: Checker): Task | null {
       value.packageId === null || isNonEmptyString(value.packageId),
       `${where}: ungültiges Arbeitspaket.`,
     ),
+    c.check(typeof value.stacking === 'boolean', `${where}: ungültige Stapel-Einstellung.`),
+    c.check(
+      value.stackMax === null || isInt(value.stackMax, 2, MAX_STACK),
+      `${where}: ungültige Höchstzahl beim Stapeln.`,
+    ),
     c.check(
       isTimestamp(value.createdAt) && isTimestamp(value.updatedAt),
       `${where}: ungültige Zeitstempel.`,
@@ -135,6 +141,10 @@ function readTask(value: unknown, index: number, c: Checker): Task | null {
     !(value.done === true && value.packageId === null && recurrence.kind !== 'once'),
     `${where}: Nur einmalige Aufgaben können erledigt sein.`,
   );
+  c.check(
+    !(value.stacking === true && (value.packageId !== null || recurrence.kind === 'once')),
+    `${where}: Nur eigenständige wiederkehrende Aufgaben können stapeln.`,
+  );
   return {
     id: value.id as string,
     name: value.name as string,
@@ -145,6 +155,8 @@ function readTask(value: unknown, index: number, c: Checker): Task | null {
     dueDate: value.dueDate as string,
     done: value.done as boolean,
     packageId: value.packageId as string | null,
+    stacking: value.stacking as boolean,
+    stackMax: value.stackMax as number | null,
     createdAt: value.createdAt as string,
     updatedAt: value.updatedAt as string,
   };
@@ -225,6 +237,7 @@ function readCompletion(value: unknown, index: number, c: Checker): Completion |
       value.previousPackageDone === null || typeof value.previousPackageDone === 'boolean',
       `${where}: ungültiger vorheriger Paketstatus.`,
     ),
+    c.check(typeof value.skipped === 'boolean', `${where}: Kennzeichen „weggeklickt“ fehlt.`),
   ].every(Boolean);
   if (!ok) return null;
   return {
@@ -241,6 +254,7 @@ function readCompletion(value: unknown, index: number, c: Checker): Completion |
     completedPackageRound: value.completedPackageRound as boolean,
     previousPackageDueDate: value.previousPackageDueDate as string | null,
     previousPackageDone: value.previousPackageDone as boolean | null,
+    skipped: value.skipped as boolean,
   };
 }
 
@@ -308,6 +322,22 @@ function migrateBackupData(formatVersion: number, data: unknown): unknown {
                   ...completion,
                 }
               : completion,
+          )
+        : current.completions,
+    };
+  }
+  if (formatVersion < 3 && isObject(current)) {
+    // Format 2 → 3: Stapeln und Wegklicken
+    current = {
+      ...current,
+      tasks: Array.isArray(current.tasks)
+        ? current.tasks.map((task) =>
+            isObject(task) ? { stacking: false, stackMax: null, ...task } : task,
+          )
+        : current.tasks,
+      completions: Array.isArray(current.completions)
+        ? current.completions.map((completion) =>
+            isObject(completion) ? { skipped: false, ...completion } : completion,
           )
         : current.completions,
     };

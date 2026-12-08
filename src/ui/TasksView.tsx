@@ -2,6 +2,7 @@ import { useMemo, useState } from 'preact/hooks';
 import { actions, type AppState } from '../app/store';
 import { formatRelativeDay } from '../domain/dates';
 import { packageMembers } from '../domain/planner';
+import { openIterations, stacks } from '../domain/stacking';
 import type { Area, IsoDate, Task, WorkPackage } from '../domain/types';
 import { ConfirmDialog, Dialog, EmptyState, Icon } from './components';
 import { IMPORTANCE_LABEL, countLabel, dueLabel, minutesLabel, recurrenceLabel } from './format';
@@ -49,6 +50,7 @@ function TaskCard({
   areaName,
   today,
   inPackage,
+  skipped,
   onEdit,
   onDelete,
 }: {
@@ -56,10 +58,14 @@ function TaskCard({
   areaName: string | null;
   today: string;
   inPackage?: boolean;
+  /** Erledigte einmalige Aufgabe wurde weggeklickt. */
+  skipped?: boolean;
   onEdit?: () => void;
   onDelete: () => void;
 }) {
   const overdue = !inPackage && !task.done && task.dueDate < today;
+  const stacking = !inPackage && stacks(task);
+  const open = stacking ? openIterations(task, task.dueDate, today) : 0;
   return (
     <li class={`task task--manage${task.done ? ' task--done' : ''}`}>
       {task.done && (
@@ -80,11 +86,18 @@ function TaskCard({
           ) : (
             <span class={`chip${overdue ? ' chip--overdue' : ''}`}>
               {overdue && <Icon name="warn" size={14} />}{' '}
-              {task.done ? 'Erledigt' : nextLabelFor(task.dueDate, today)}
+              {task.done ? (skipped ? 'Entfallen' : 'Erledigt') : nextLabelFor(task.dueDate, today)}
             </span>
           )}
+          {open > 1 && <span class="chip chip--overdue">{open}× offen</span>}
         </span>
-        {!inPackage && <span class="task__recurrence">{recurrenceLabel(task.recurrence)}</span>}
+        {!inPackage && (
+          <span class="task__recurrence">
+            {recurrenceLabel(task.recurrence)}
+            {stacking &&
+              ` · stapelt${task.stackMax !== null ? ` (höchstens ${task.stackMax}×)` : ''}`}
+          </span>
+        )}
       </div>
       <ItemActions name={task.name} onEdit={onEdit} onDelete={onDelete} />
     </li>
@@ -298,6 +311,17 @@ function AreasDialog({
 
 export function TasksView({ state, creating }: { state: AppState; creating: boolean }) {
   const { data, today } = state;
+  // Einmalige Aufgaben, deren letzte Erledigung ein Wegklicken war
+  const skippedTaskIds = useMemo(() => {
+    const latest = new Map<string, { at: string; skipped: boolean }>();
+    for (const completion of data.completions) {
+      const current = latest.get(completion.taskId);
+      if (!current || completion.completedAt > current.at) {
+        latest.set(completion.taskId, { at: completion.completedAt, skipped: completion.skipped });
+      }
+    }
+    return new Set([...latest].filter(([, value]) => value.skipped).map(([id]) => id));
+  }, [data.completions]);
   const [filter, setFilter] = useState<Filter>({ kind: 'all' });
   const [editing, setEditing] = useState<Task | null>(null);
   const [addingToPackage, setAddingToPackage] = useState<string | null>(null);
@@ -478,6 +502,7 @@ export function TasksView({ state, creating }: { state: AppState; creating: bool
                     task={task}
                     today={today}
                     areaName={areaName(task)}
+                    skipped={skippedTaskIds.has(task.id)}
                     onDelete={() => setDeleting(task)}
                   />
                 ))}

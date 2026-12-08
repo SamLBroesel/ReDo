@@ -106,7 +106,7 @@ Sollen nicht passende Aufgaben bereits in der ersten Version separat als optiona
 
 Bei „jeden Freitag“ und späterer Erledigung: Soll nur eine offene Aufgabe weitergeführt werden und nach Erledigung der nächste reguläre Freitag gelten? Oder werden verpasste Termine einzeln nachgeholt?
 
-**Bestätigte Entscheidung:** Nur eine offene Aufgabe, keine Ansammlung mehrfacher Rückstände. Dies gilt generell für alle Wiederholungsarten. Nach später Erledigung gilt der nächste reguläre Kalendertermin. Vorzeitige Erledigung ist in Q18 geklärt; zusätzliche Randfälle bleiben offen.
+**Bestätigte Entscheidung:** Nur eine offene Aufgabe, keine Ansammlung mehrfacher Rückstände. Dies gilt generell für alle Wiederholungsarten. **Ergänzung (8. Dezember 2026, Q27):** Ausnahme sind Aufgaben mit der Option „Stapeln“. Nach später Erledigung gilt der nächste reguläre Kalendertermin. Vorzeitige Erledigung ist in Q18 geklärt; zusätzliche Randfälle bleiben offen.
 
 ### Q15 — Wichtigkeit und Überfälligkeit kombinieren
 
@@ -172,6 +172,14 @@ Soll ein Import den vorhandenen Datenbestand nach Bestätigung vollständig erse
 
 **Bestätigte Entscheidung (8. Dezember 2026):** Aufgaben lassen sich zu Arbeitspaketen zusammenfassen, die immer gemeinsam aktiviert und einzeln abgehakt werden. Rhythmus, Fälligkeit und Wichtigkeit kommen vom Paket. Die nächste Runde beginnt erst, wenn alle Aufgaben erledigt sind. Im Zeitbudget wird das Paket ganz oder gar nicht eingeplant. Einmalige Pakete sind ebenfalls möglich. Siehe PLANUNGSREGELN.md §13 und F36.
 
+### Q27 — Stapelnde Aufgaben
+
+**Bestätigte Entscheidung (8. Dezember 2026):** Optional je wiederkehrender Aufgabe. Verpasste Termine kommen als weitere Durchgänge hinzu. Jeder Durchgang wird einzeln eingeplant, so viele wie ins Budget passen. Eine Höchstzahl ist optional je Aufgabe einstellbar. Siehe PLANUNGSREGELN.md §14 und F37.
+
+### Q28 — Aufgaben wegklicken
+
+**Bestätigte Entscheidung (8. Dezember 2026):** Nicht nötige Aufgaben lassen sich wegklicken. Der Termin rückt weiter wie beim Abhaken, ohne Budget und Statistik. Bei stapelnden Aufgaben entfernt ein Klick einen Durchgang. Siehe PLANUNGSREGELN.md §15 und F38.
+
 Hinweis zur Nummerierung: Diese Q-IDs sind stabile Dokument-Referenzen und entsprechen nicht durchgehend den fortlaufenden Gesprächsnummern. Die Gesprächsantworten 26–30 sind in Q08, Q22, Q24, Q20 und Q25 übernommen.
 
 ## Entscheidungsprotokoll
@@ -192,7 +200,7 @@ Hinweis zur Nummerierung: Diese Q-IDs sind stabile Dokument-Referenzen und entsp
 | Q12 | Android-Handy zuerst; PC-Browser später mit Sync; Apple unnötig | Bestätigt; konkrete Android-Browser offen |
 | Q13 | Aufklappbarer Bereich „Weitere fällige Aufgaben“, manuell abhakbar, Budgetüberschreitung sichtbar | Bestätigt |
 | Zusatzregel | Fällige einmalige Aufgaben außerhalb des Budgets anzeigen, auch wenn dieses ausgeschöpft ist | Bestätigt |
-| Q14 | Generell nur eine offene Ausführung je Aufgabe, keine mehrfachen Rückstände | Bestätigt |
+| Q14 | Generell nur eine offene Ausführung je Aufgabe, keine mehrfachen Rückstände; Ausnahme stapelnde Aufgaben (Q27) | Bestätigt |
 | Q15 | Drei Basis-Wichtigkeiten; Priorität wächst mit Rückstand; Bonus nach Erledigung zurücksetzen, Basis behalten; Formel Basis 10/20/30 + 1 je Überfälligkeitstag + 5 je verpasstem Termin | Bestätigt |
 | Q16 | Einmalige Aufgaben folgen dem gewählten Vorschaumodus und bleiben außerhalb des Budgets | Bestätigt |
 | Q17 | Erledigungsannahme standardmäßig an; letzte Auswahl lokal appweit speichern und wiederherstellen | Bestätigt |
@@ -205,3 +213,5 @@ Hinweis zur Nummerierung: Diese Q-IDs sind stabile Dokument-Referenzen und entsp
 | Q24 | Historische geschätzte Dauer je Erledigung erhalten; keine rückwirkende Änderung von Statistik oder Budget | Bestätigt |
 | Q25 | Erledigungsverlauf bei Löschen einer Aufgabe erhalten; Statistik und verbrauchtes Budget unverändert lassen | Bestätigt |
 | Q26 | Arbeitspakete: Rhythmus, Fälligkeit und Wichtigkeit vom Paket; einzeln abhaken; neue Runde nach allen Aufgaben; Budget ganz oder gar nicht; auch einmalig | Bestätigt; Verwaltungsdetails als Annahmen A19–A25 |
+| Q27 | Stapeln optional je wiederkehrender Aufgabe; jeder Durchgang einzeln im Budget; optionale Höchstzahl | Bestätigt; Berechnungsdetails als Annahmen A26–A29 |
+| Q28 | Wegklicken: Termin rückt weiter wie beim Abhaken, ohne Budget und Statistik; bei Stapel ein Durchgang je Klick | Bestätigt; Umsetzungsdetails als Annahmen A30–A33 |

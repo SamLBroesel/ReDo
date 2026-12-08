@@ -1497,3 +1497,9 @@ select:focus-visible {
 .package__add {
   margin: 4px 12px 12px;
 }
+
+/* Stapelnde Aufgaben: Durchgang kennzeichnen */
+.chip--stack {
+  background: var(--redo-blue);
+  color: var(--redo-white);
+}

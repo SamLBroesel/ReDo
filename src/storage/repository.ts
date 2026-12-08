@@ -23,7 +23,7 @@ import {
 export const DB_NAME = 'redo';
 
 /** Version des gespeicherten Datenmodells (auch in Sicherungsdateien). */
-export const DATA_SCHEMA_VERSION = 2;
+export const DATA_SCHEMA_VERSION = 3;
 
 const STORE = {
   tasks: 'tasks',
@@ -52,11 +52,19 @@ const MIGRATIONS: Migration[] = [
   (db) => {
     db.createObjectStore(STORE.packages, { keyPath: 'id' });
   },
+  // Version 3: Stapeln (Aufgaben) und Wegklicken (Erledigungen). Keine neue
+  // Struktur; die Felder werden beim Laden ergänzt.
+  () => undefined,
 ];
 
 /** Ergänzt Felder, die in älteren Datenständen fehlen. */
 export function normalizeTask(task: Task): Task {
-  return { ...task, packageId: task.packageId ?? null };
+  return {
+    ...task,
+    packageId: task.packageId ?? null,
+    stacking: task.stacking ?? false,
+    stackMax: task.stackMax ?? null,
+  };
 }
 
 export function normalizeCompletion(completion: Completion): Completion {
@@ -66,6 +74,7 @@ export function normalizeCompletion(completion: Completion): Completion {
     completedPackageRound: completion.completedPackageRound ?? false,
     previousPackageDueDate: completion.previousPackageDueDate ?? null,
     previousPackageDone: completion.previousPackageDone ?? null,
+    skipped: completion.skipped ?? false,
   };
 }
 
