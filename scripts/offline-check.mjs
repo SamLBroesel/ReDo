@@ -100,8 +100,8 @@ try {
     return (await fetch(link.href)).json();
   });
   check(
-    manifest.name === 'ReDo' && manifest.start_url === './#/heute',
-    'Manifest: Name ReDo, relative start_url',
+    manifest.name === 'ReDo' && manifest.start_url === './' && !('id' in manifest),
+    'Manifest: Name ReDo, relative start_url, App-ID aus dem Unterpfad (keine id)',
   );
   await page.screenshot({ path: join(shots, '01-leer.png') });
 

@@ -52,6 +52,8 @@ Die App nutzt relative Pfade (`base: './'`) und Hash-Routing; sie funktioniert u
 
 Der Workflow [`.github/workflows/deploy-pages.yml`](.github/workflows/deploy-pages.yml) baut und prüft die App (Typprüfung, Lint, Tests) und veröffentlicht sie **automatisch bei jedem Push auf `main`**. Zusätzlich lässt er sich manuell starten (Actions → „Deploy GitHub Pages“ → Run workflow). Voraussetzung: In den Repository-Einstellungen unter Pages ist die Quelle „GitHub Actions“ gewählt. Schlägt ein Test fehl, wird nichts veröffentlicht.
 
+**Mehrere PWAs unter einem GitHub-Konto:** Alle liegen auf demselben Ursprung `https://<nutzer>.github.io`. Eine Manifest-`id` wie `"./"` wird dort gegen den Ursprung aufgelöst und ist dann für alle Apps gleich – Chrome bietet statt „Installieren“ nur „In App öffnen“ an und will die andere App ersetzen. ReDo setzt deshalb keine `id`; andere Apps unter demselben Konto sollten ebenfalls keine `id` oder eine eindeutige wie `"/AppName/"` verwenden.
+
 Alternativ kann der Inhalt von `dist/` nach `npm run build` auf einen beliebigen statischen HTTPS-Host kopiert werden. Service Worker funktionieren nur über HTTPS oder `localhost`.
 
 ## Offline und Updates

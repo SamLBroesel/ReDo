@@ -1,11 +1,10 @@
 {
-  "id": "./",
   "name": "ReDo",
   "short_name": "ReDo",
   "description": "Wiederkehrende und einmalige Aufgaben mit Zeitbudget planen – offline.",
   "lang": "de",
   "dir": "ltr",
-  "start_url": "./#/heute",
+  "start_url": "./",
   "scope": "./",
   "display": "standalone",
   "orientation": "portrait",
