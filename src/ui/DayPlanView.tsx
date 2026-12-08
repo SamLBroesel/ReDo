@@ -3,7 +3,14 @@ import { actions } from '../app/store';
 import { unitId, type DayPlan, type PlannedItem } from '../domain/planner';
 import type { Area, Importance, IsoDate, Task } from '../domain/types';
 import { Icon } from './components';
-import { IMPORTANCE_LABEL, countLabel, dueLabel, minutesLabel, recurrenceLabel } from './format';
+import {
+  IMPORTANCE_LABEL,
+  countLabel,
+  dueLabel,
+  durationText,
+  minutesLabel,
+  recurrenceLabel,
+} from './format';
 
 interface Reorder {
   label: string;
@@ -385,7 +392,10 @@ export function DayPlanView({ plan, today, areas, allowReorder }: DayPlanViewPro
           <summary class="section__header further__summary">
             <Icon name="chevron" size={18} />
             <h2>Weitere fällige Aufgaben</h2>
-            <span class="section__sum">{plan.furtherDue.length}</span>
+            <span class="section__sum">
+              {plan.furtherDue.length} ·{' '}
+              {durationText(plan.furtherDue.reduce((sum, item) => sum + item.durationMinutes, 0))}
+            </span>
           </summary>
           <p class="section__note">
             Passen nicht mehr ins Zeitbudget. Abhaken ist trotzdem möglich – die Minuten zählen dann
