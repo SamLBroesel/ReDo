@@ -21,8 +21,6 @@
   --color-warning-bg: #fff1dc;
   --color-warning-text: #7a3d00;
   --color-danger: #b4232a;
-  /* Erfolg (Statistik: Sollzeit erreicht) – kräftiges Grün, ausreichend Kontrast zu Weiß */
-  --color-success: #1e8e3e;
 
   --radius-s: 8px;
   --radius-m: 14px;
@@ -1230,8 +1228,11 @@ select:focus-visible {
   color: var(--redo-white);
 }
 
+/* Sollzeit erreicht: Limettengrün; dunkle Kontur, damit der Balken auf Weiß sichtbar bleibt */
 .chart__bar--reached {
-  background: var(--color-success);
+  background: var(--redo-lime);
+  box-shadow: inset 0 0 0 1.5px var(--redo-ink);
+  color: var(--redo-ink);
 }
 
 .chart__bar .icon {
@@ -1281,7 +1282,8 @@ select:focus-visible {
 }
 
 .chart__swatch--reached {
-  background: var(--color-success);
+  background: var(--redo-lime);
+  box-shadow: inset 0 0 0 1.5px var(--redo-ink);
 }
 
 .chart__swatch--target {
@@ -1302,11 +1304,17 @@ select:focus-visible {
   font-size: 14.5px;
 }
 
+/* Lob unter dem Diagramm: dunkle Schrift auf Limettengrün (Limette als Schrift wäre unlesbar) */
 .chart__praise {
   display: inline-flex;
+  align-self: flex-start;
   align-items: center;
   gap: 4px;
-  color: #13632a;
+  margin-top: 4px;
+  padding: 3px 10px;
+  border-radius: 999px;
+  background: var(--redo-lime);
+  color: var(--redo-ink);
   font-weight: 700;
 }
 
