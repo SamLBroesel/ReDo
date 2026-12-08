@@ -1,0 +1,283 @@
+/**
+ * Ende-zu-Ende-Prüfung des Produktionsbuilds in einem echten Chrome:
+ * GitHub-Pages-Unterpfad, Service Worker, Offline-Neustart, Persistenz,
+ * Rückgängig, Vorschau-Einstellung, Export/Import und App-Update.
+ *
+ * Voraussetzung: `npm run build` und ein installiertes Google Chrome.
+ * Aufruf: npm run check:offline  (optional: Screenshot-Ordner als Argument)
+ */
+import { cp, mkdtemp, readFile, rm, writeFile, appendFile, mkdir } from 'node:fs/promises';
+import { createServer } from 'node:http';
+import { tmpdir } from 'node:os';
+import { extname, join, normalize } from 'node:path';
+import { chromium } from 'playwright-core';
+
+const BASE_PATH = '/ReDo/';
+const MIME = {
+  '.html': 'text/html; charset=utf-8',
+  '.js': 'text/javascript; charset=utf-8',
+  '.css': 'text/css; charset=utf-8',
+  '.svg': 'image/svg+xml',
+  '.png': 'image/png',
+  '.ico': 'image/x-icon',
+  '.webmanifest': 'application/manifest+json',
+  '.json': 'application/json',
+};
+
+const root = await mkdtemp(join(tmpdir(), 'redo-dist-'));
+const shots = process.argv[2] ?? join(tmpdir(), 'redo-screenshots');
+await mkdir(shots, { recursive: true });
+await cp('dist', root, { recursive: true });
+
+function startServer() {
+  const server = createServer(async (req, res) => {
+    const url = new URL(req.url ?? '/', 'http://localhost');
+    if (!url.pathname.startsWith(BASE_PATH)) {
+      res.writeHead(404).end('Nicht gefunden');
+      return;
+    }
+    let path = url.pathname.slice(BASE_PATH.length) || 'index.html';
+    if (path.endsWith('/')) path += 'index.html';
+    const file = normalize(join(root, decodeURIComponent(path)));
+    if (!file.startsWith(root)) {
+      res.writeHead(403).end();
+      return;
+    }
+    try {
+      const body = await readFile(file);
+      res.writeHead(200, {
+        'Content-Type': MIME[extname(file)] ?? 'application/octet-stream',
+        'Cache-Control': 'no-cache',
+      });
+      res.end(body);
+    } catch {
+      res.writeHead(404).end('Nicht gefunden');
+    }
+  });
+  return new Promise((resolve) => server.listen(port, '127.0.0.1', () => resolve(server)));
+}
+
+let port = 0;
+let server = await startServer();
+port = server.address().port;
+const origin = `http://127.0.0.1:${port}`;
+const appUrl = `${origin}${BASE_PATH}`;
+
+const results = [];
+function check(condition, label) {
+  results.push({ ok: Boolean(condition), label });
+  console.log(`${condition ? '✔' : '✘'} ${label}`);
+}
+
+const browser = await chromium.launch({ channel: 'chrome', headless: true });
+const context = await browser.newContext({
+  viewport: { width: 390, height: 844 },
+  deviceScaleFactor: 2,
+  isMobile: true,
+  hasTouch: true,
+  locale: 'de-DE',
+  acceptDownloads: true,
+});
+const page = await context.newPage();
+const pageErrors = [];
+page.on('pageerror', (error) => pageErrors.push(error.message));
+
+const go = async (hash) => {
+  await page.evaluate((h) => (window.location.hash = h), hash);
+  await page.waitForTimeout(150);
+};
+
+try {
+  // ---------- erster Online-Aufruf unter dem Unterpfad ----------
+  await page.goto(appUrl);
+  await page.getByRole('heading', { name: 'Heute' }).waitFor();
+  await page.waitForFunction(() => navigator.serviceWorker?.controller !== null, null, {
+    timeout: 15000,
+  });
+  check(true, 'App lädt unter /ReDo/ und Service Worker kontrolliert die Seite');
+  const manifest = await page.evaluate(async () => {
+    const link = document.querySelector('link[rel=manifest]');
+    return (await fetch(link.href)).json();
+  });
+  check(
+    manifest.name === 'ReDo' && manifest.start_url === './#/heute',
+    'Manifest: Name ReDo, relative start_url',
+  );
+  await page.screenshot({ path: join(shots, '01-leer.png') });
+
+  // ---------- Budget festlegen ----------
+  await go('#/einstellungen');
+  for (const day of [
+    'Montag',
+    'Dienstag',
+    'Mittwoch',
+    'Donnerstag',
+    'Freitag',
+    'Samstag',
+    'Sonntag',
+  ]) {
+    await page.getByLabel(day, { exact: true }).fill('60');
+  }
+  await page.getByRole('button', { name: 'Wochenprofil speichern' }).click();
+  await page.getByText('Wochenprofil gespeichert.').waitFor();
+
+  // ---------- Aufgaben anlegen ----------
+  async function addTask(name, minutes, { once = false, area = null } = {}) {
+    await go('#/aufgaben/neu');
+    const dialog = page.getByRole('dialog', { name: 'Aufgabe hinzufügen' });
+    await dialog.getByLabel('Name', { exact: true }).fill(name);
+    await dialog.getByLabel('Geschätzte Dauer (Minuten)').fill(String(minutes));
+    if (area) {
+      await dialog.getByLabel('Bereich (optional)').selectOption({ label: '+ Neuer Bereich …' });
+      await dialog.getByLabel('Name des neuen Bereichs').fill(area);
+    }
+    if (once) await dialog.getByText('Keine', { exact: true }).click();
+    await dialog.getByRole('button', { name: 'Speichern' }).click();
+    await dialog.waitFor({ state: 'hidden' });
+  }
+  await addTask('Staub wischen Bad', 20, { area: 'Bad' });
+  await addTask('Fenster putzen', 50);
+  await addTask('Versicherung prüfen', 15, { once: true });
+
+  await go('#/heute');
+  const checkBad = page.getByRole('button', { name: '„Staub wischen Bad“ erledigen' });
+  await checkBad.waitFor();
+  check(
+    await page.getByText('Einmalige Aufgaben – zusätzlich').isVisible(),
+    'Einmalige Aufgabe zusätzlich zum Budget sichtbar',
+  );
+  check(
+    await page.getByText('Weitere fällige Aufgaben').isVisible(),
+    'Nicht passende Aufgabe unter „Weitere fällige Aufgaben“',
+  );
+  await page.screenshot({ path: join(shots, '02-heute.png'), fullPage: true });
+
+  // ---------- Erledigen und Rückgängig ----------
+  await checkBad.click();
+  await page.getByRole('button', { name: 'Rückgängig' }).waitFor();
+  check(
+    await page.locator('.budget-tile').getByText('20 Min.').first().isVisible(),
+    'Erledigung verbraucht 20 Min. Budget',
+  );
+  await page.screenshot({ path: join(shots, '03-erledigt.png'), fullPage: true });
+  await page.getByRole('button', { name: 'Rückgängig' }).click();
+  await checkBad.waitFor();
+  check(await checkBad.isVisible(), 'Rückgängig stellt die Aufgabe wieder her');
+  await checkBad.click();
+  await page.getByRole('button', { name: 'Rückgängig' }).waitFor();
+
+  // ---------- Vorschau-Einstellung ändern ----------
+  await go('#/vorschau');
+  const toggle = page.getByRole('switch', { name: /Erledigung für die Vorschau annehmen/ });
+  check(await toggle.isChecked(), 'Erledigungsannahme ist standardmäßig an');
+  await toggle.click({ force: true });
+  await page.waitForTimeout(300);
+  await page.screenshot({ path: join(shots, '04-vorschau.png'), fullPage: true });
+
+  // ---------- Offline-Neustart ----------
+  await new Promise((resolve) => server.close(resolve));
+  await context.setOffline(true);
+  await page.reload();
+  await page.getByRole('heading', { name: 'Vorschau' }).waitFor({ timeout: 10000 });
+  check(true, 'Offline-Neustart ohne Server: App-Hülle wird aus dem Cache geladen');
+  const toggleAfter = page.getByRole('switch', { name: /Erledigung für die Vorschau annehmen/ });
+  check(
+    !(await toggleAfter.isChecked()),
+    'Ausgeschaltete Erledigungsannahme bleibt nach Neustart offline erhalten',
+  );
+
+  await go('#/heute');
+  // 50 Min. passen nach 20 verbrauchten Minuten nicht mehr in 40 freie Minuten.
+  await page.getByText('Weitere fällige Aufgaben').click();
+  await page.screenshot({ path: join(shots, '04b-weitere.png'), fullPage: true });
+  check(
+    await page.getByRole('button', { name: '„Fenster putzen“ erledigen' }).isVisible(),
+    'Aufgaben sind nach Offline-Neustart vorhanden (50 Min. unter „Weitere fällige Aufgaben“)',
+  );
+  await addTask('Offline angelegt', 5, { once: true });
+  await page.reload();
+  await go('#/aufgaben');
+  check(
+    await page.getByText('Offline angelegt').isVisible(),
+    'Offline angelegte Aufgabe übersteht Neustart',
+  );
+  await go('#/statistik');
+  check(
+    await page.getByText('1 Aufgabe', { exact: true }).first().isVisible(),
+    'Statistik zählt die echte Erledigung',
+  );
+  await page.screenshot({ path: join(shots, '05-statistik.png'), fullPage: true });
+
+  // ---------- Export (offline) ----------
+  await go('#/einstellungen');
+  const [download] = await Promise.all([
+    page.waitForEvent('download'),
+    page.getByRole('button', { name: 'Sicherung exportieren' }).click(),
+  ]);
+  const exportPath = join(root, 'export.json');
+  await download.saveAs(exportPath);
+  const exported = JSON.parse(await readFile(exportPath, 'utf8'));
+  check(
+    exported.format === 'redo-backup' &&
+      exported.data.tasks.length === 4 &&
+      exported.data.completions.length === 1,
+    'Export enthält Aufgaben und echten Verlauf (offline)',
+  );
+
+  // ---------- Import ungültig ----------
+  const invalidPath = join(root, 'kaputt.json');
+  await writeFile(invalidPath, '{"format":"redo-backup","formatVersion":1,"data":{"tasks":[{}]}}');
+  await page.locator('input[type=file]').setInputFiles(invalidPath);
+  await page.getByText('Die Datei wurde nicht importiert.').waitFor();
+  check(true, 'Ungültige Datei wird abgelehnt');
+
+  // ---------- Import gültig: anderer Bestand ----------
+  const modified = structuredClone(exported);
+  modified.data.tasks = modified.data.tasks.filter((task) => task.name !== 'Fenster putzen');
+  const validPath = join(root, 'gueltig.json');
+  await writeFile(validPath, JSON.stringify(modified));
+  await page.locator('input[type=file]').setInputFiles(validPath);
+  const confirm = page.getByRole('dialog', { name: 'Daten ersetzen?' });
+  await confirm.waitFor();
+  await page.screenshot({ path: join(shots, '06-import.png') });
+  await confirm.getByRole('button', { name: 'Ersetzen' }).click();
+  await page.getByText('Sicherung wiederhergestellt.').waitFor();
+  await page.reload();
+  await go('#/aufgaben');
+  check(
+    !(await page.getByText('Fenster putzen').isVisible()) &&
+      (await page.getByText('Offline angelegt').isVisible()),
+    'Import ersetzt den Bestand vollständig (nach Neustart geprüft)',
+  );
+
+  // ---------- App-Update ----------
+  await context.setOffline(false);
+  server = await startServer();
+  await appendFile(join(root, 'sw.js'), '\n// Update-Test\n');
+  await page.evaluate(async () => (await navigator.serviceWorker.getRegistration())?.update());
+  const banner = page.getByRole('button', { name: 'Aktualisieren' });
+  await banner.waitFor({ timeout: 15000 });
+  check(true, 'Neue App-Version wird erkannt und angeboten');
+  await Promise.all([page.waitForEvent('load'), banner.click()]);
+  await go('#/aufgaben');
+  await page.getByRole('heading', { name: 'Aufgaben' }).waitFor();
+  check(
+    await page.getByText('Offline angelegt').isVisible(),
+    'Nutzerdaten bleiben nach App-Update erhalten',
+  );
+
+  check(pageErrors.length === 0, `Keine JavaScript-Fehler (${pageErrors.join(' | ') || 'keine'})`);
+} catch (error) {
+  check(false, `Abbruch: ${error.message}`);
+  await page.screenshot({ path: join(shots, 'fehler.png'), fullPage: true }).catch(() => {});
+} finally {
+  await browser.close();
+  server.close();
+  await rm(root, { recursive: true, force: true });
+}
+
+const failed = results.filter((result) => !result.ok);
+console.log(
+  `\n${results.length - failed.length}/${results.length} Prüfungen bestanden. Screenshots: ${shots}`,
+);
+process.exit(failed.length === 0 ? 0 : 1);

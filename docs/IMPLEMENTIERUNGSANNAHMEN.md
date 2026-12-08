@@ -1,0 +1,50 @@
+# ReDo — Implementierungsannahmen
+
+Stand: 8. Dezember 2026. Dieses Dokument trennt **Annahmen der Implementierung** von den bestätigten Entscheidungen in den übrigen Fachunterlagen. Nichts hier ist eine bestätigte Produktentscheidung. Jede Annahme ist so umgesetzt, dass sie an einer Stelle geändert werden kann.
+
+## A. Fachliche Annahmen zu offenen Punkten
+
+| Nr. | Offener Punkt (Quelle) | Umgesetzte Annahme | Ort im Code |
+|---|---|---|---|
+| A01 | Prioritätsformel | **Entfallen – am 8. Dezember 2026 bestätigt** und nach PLANUNGSREGELN.md §5 übernommen. | `src/domain/priority.ts` |
+| A02 | Zählweise der 14 Tage (F11, §7) | Vorschlag übernommen: heute plus 13 weitere Tage. | `PREVIEW_DAYS` in `src/domain/planner.ts` |
+| A03 | Monatsenden (§3, Q04) | Existiert der Tag im Zielmonat nicht, gilt der letzte Tag des Monats (31.01. + 1 Monat = 28./29.02.). Weitere Monate werden vom tatsächlichen Erledigungstag aus gerechnet, nicht vom ursprünglichen 31. | `addMonths` in `src/domain/dates.ts` |
+| A04 | Zeitzonen und Datumsgrenze (§3, §7) | „Heute“ ist der lokale Kalendertag des Geräts zum Zeitpunkt der Aktion. Fälligkeiten und Erledigungstage werden als `YYYY-MM-DD` ohne Uhrzeit gespeichert und intern zeitzonenneutral (UTC-Mitternacht) gerechnet. Bei einem Zeitzonenwechsel gilt der neue lokale Kalendertag; gespeicherte Tage werden nicht umgerechnet. | `src/domain/dates.ts` |
+| A05 | Kalenderregel bei früher/später Erledigung, Randfälle | Nächster Termin = erster regulärer Wochentag **strikt nach** dem späteren Datum von Erledigungstag und offener Fälligkeit. Erfüllt damit die bestätigten Beispiele (Do erledigt → Fr der Folgewoche; So erledigt → nächster Fr). Bei mehreren Wochentagen erfüllt eine Erledigung an einem Termintag auch diesen Termin. | `nextDueDate` in `src/domain/recurrence.ts` |
+| A06 | Neue Kalenderaufgabe, deren erster Tag kein Regeltag ist | Bestätigte Standardregel unverändert: erste Fälligkeit heute bzw. gewähltes Datum, auch wenn es kein Regeltag ist. Nach der ersten Erledigung gilt die Wochentagsregel. | `TaskForm.tsx` |
+| A07 | Erstes Wochenprofil (§6, Q07 „offen“) | Alle Wochentage mit 0 Minuten – keine erfundenen Werte. Die Heute-Ansicht weist auf das fehlende Budget hin. | `createEmptyData` in `src/domain/types.ts` |
+| A08 | Tagesausnahme entfernen (§6 „offen“) | Eine Ausnahme kann entfernt werden; danach gilt wieder das Wochenprofil. Vergangene Ausnahmen bleiben gespeichert, werden aber nicht mehr aufgelistet. | `SettingsView.tsx` |
+| A09 | Darstellung und Dauer des Rückgängig-Angebots (F28, §11) | Nach dem Abhaken erscheint 10 Sekunden lang eine Meldung „… erledigt · Rückgängig“. Jede weitere Datenänderung oder ein Tageswechsel beendet das Angebot. Rücknehmbar ist nur die jüngste Erledigung einer noch vorhandenen Aufgabe. | `UNDO_OFFER_MS` in `src/app/store.ts`, `undoCompletion` |
+| A10 | Momentaufnahmen im Verlauf (Q24, Vorschlag) | Jede Erledigung speichert Minuten (bestätigt) sowie Name, Budgetrelevanz und den vorherigen Aufgabenstand (für Rückgängig). Bereichsnamen werden **nicht** als Momentaufnahme gespeichert. | `Completion` in `src/domain/types.ts` |
+| A11 | Löschen einer Aufgabe (§12, Umsetzung frei) | Die Aufgabe wird entfernt; ihre Erledigungen bleiben als eigenständige Datensätze mit Minuten erhalten und zählen weiter für Budget und Statistik. | `deleteTask` |
+| A12 | Bearbeiten einer Aufgabe (F04 „noch auszuarbeiten“) | Name, Bereich, Dauer, Wichtigkeit, Wiederholung und nächste Fälligkeit sind änderbar. Erledigte einmalige Aufgaben sind abgeschlossen und nur noch löschbar. Wiedereröffnen ist nicht umgesetzt. | `updateTask`, `TasksView.tsx` |
+| A13 | Wo vorzeitig abgehakt werden kann (F14, F27) | In jeder Tagesansicht der Vorschau, einschließlich „Weitere fällige Aufgaben“. Hinweis „Abhaken zählt als echte Erledigung heute“. Eine Aktion erzeugt genau eine Erledigung. In der Aufgabenliste selbst gibt es kein Abhaken. | `DayPlanView.tsx` |
+| A14 | Manuelle Reihenfolge (F17) | Nur in „Heute“ im Abschnitt „Im Zeitbudget“, über „Reihenfolge ändern“ mit Pfeiltasten (touch- und tastaturbedienbar). Nicht gespeichert; bei Neuberechnung gilt wieder die automatische Reihenfolge. | `DayPlanView.tsx` |
+| A15 | Sortierung einmaliger Aufgaben (§5 „abstimmen“) | Nach derselben dynamischen Priorität wie wiederkehrende Aufgaben. | `planDay` |
+| A16 | Statistik-Zeitraum (VERLAUF „offen“) | Die letzten 14 Tage einschließlich Tagen ohne Erledigung; ältere Tage mit Erledigungen aufklappbar. Verlauf wird unbegrenzt aufbewahrt. | `StatsView.tsx` |
+| A17 | Bereichsnamen | Doppelte Namen (ohne Groß-/Kleinschreibung) werden abgelehnt. | `createArea`, `renameArea` |
+| A18 | Wertebereiche | Dauer 1–1440 Minuten, Budget 0–1440 Minuten je Tag, Intervall 1–999. | `src/domain/types.ts` |
+
+## B. Technische Routineentscheidungen
+
+- **Stack:** Vite 8, TypeScript 6 (strikt), Preact 11, Vitest 5. Begründung: kleines Bundle (~23 KB gzip JS), statischer Build für GitHub Pages, keine Laufzeit-Abhängigkeit außer Preact. TypeScript bleibt bei 6.0, weil `typescript-eslint` TypeScript 7 noch nicht unterstützt.
+- **Speicherung:** IndexedDB (`redo`), getrennte Stores für Aufgaben, Bereiche, Erledigungen und Meta (Budget, Einstellungen, Datenversion). Migrationen fortlaufend in `MIGRATIONS` (`src/storage/repository.ts`). Jede Aktion wird in einer Transaktion geschrieben und erst danach im Zustand übernommen. Der Browser wird um dauerhaften Speicher gebeten (`navigator.storage.persist`).
+- **Sicherungsformat:** JSON `{ format: "redo-backup", formatVersion: 1, app, exportedAt, data }`. Prüfung vollständig vor jeder Änderung; Import ersetzt alle Stores in **einer** Transaktion. Neuere Formatversionen werden abgelehnt; ältere laufen über `migrateBackupData`.
+- **Offline:** Eigener Service Worker (aus `src/sw/sw.template.js` beim Build erzeugt), der alle Build-Dateien vorab cacht. Updates warten, bis der Nutzer „Aktualisieren“ wählt; nur App-Caches (`redo-app-*`) werden ersetzt, nie IndexedDB.
+- **Unterpfad:** `base: './'`, relative Pfade in Manifest und Service Worker, Hash-Routing (`#/heute`). Damit läuft die App unter jedem GitHub-Pages-Pfad, z. B. `/ReDo/`, ohne Server-Umleitungen.
+- **Icons:** Originaldateien aus `branding/` nach `public/icons/` kopiert. Manifest mit `purpose: "any"`, keine maskable-Deklaration (BRANDING §8).
+- **Zusätzliche Zustandsfarben:** Warnung (Orange-Ton) und Fehler (Rot) sind nicht im Branding festgelegt; sie unterscheiden sich klar von Limettengrün und werden immer mit Symbol und Text kombiniert.
+- **Hell-Modus:** Nur ein heller Modus mit dunkler Markenkopfzeile; Dark Mode ist nicht entschieden.
+- **Dropbox-Vorbereitung:** Stabile UUIDs, Zeitstempel `createdAt`/`updatedAt`, versionierte Datenstruktur. Kein Login, kein Sync.
+
+## C. Bekannte Einschränkungen
+
+Am 8. Dezember 2026 als für Version 1 hinnehmbar bestätigt:
+
+- Wird die App in mehreren Tabs gleichzeitig benutzt, sieht ein Tab Änderungen des anderen erst nach Neuladen.
+- Erledigte einmalige Aufgaben lassen sich nicht wieder öffnen, nur löschen (siehe A12).
+- Bereits angezeigte Formulare werden bei einem App-Update nicht gesichert; das Update wird erst nach Zustimmung aktiviert.
+
+## D. Noch ausstehende Prüfung
+
+- Auf einem echten Android-Gerät wurde noch nicht geprüft (Installation, Offline-Start, Datei speichern/auswählen, Touch). Geprüft wurde in Desktop-Chrome mit mobiler Bildschirmgröße und Touch-Emulation.

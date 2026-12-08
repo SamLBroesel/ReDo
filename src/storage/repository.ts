@@ -1,0 +1,172 @@
+import type { ChangeSet } from '../domain/operations';
+import {
+  createEmptyData,
+  type AppData,
+  type Area,
+  type BudgetSettings,
+  type Completion,
+  type Settings,
+  type Task,
+} from '../domain/types';
+
+/**
+ * Lokale dauerhafte Speicherung in IndexedDB.
+ *
+ * Getrennte Object Stores je Entitätstyp mit stabilen IDs erleichtern eine
+ * spätere Synchronisation. App-Updates (Service-Worker-Cache) berühren diese
+ * Datenbank nicht. Strukturänderungen erfolgen ausschließlich über die
+ * fortlaufend nummerierten MIGRATIONS – bestehende Einträge niemals ändern,
+ * nur neue anhängen.
+ */
+
+export const DB_NAME = 'redo';
+
+/** Version des gespeicherten Datenmodells (auch in Sicherungsdateien). */
+export const DATA_SCHEMA_VERSION = 1;
+
+const STORE = {
+  tasks: 'tasks',
+  areas: 'areas',
+  completions: 'completions',
+  meta: 'meta',
+} as const;
+
+const ALL_STORES = Object.values(STORE);
+
+type Migration = (db: IDBDatabase, tx: IDBTransaction) => void;
+
+const MIGRATIONS: Migration[] = [
+  // Version 1: Grundstruktur
+  (db) => {
+    db.createObjectStore(STORE.tasks, { keyPath: 'id' });
+    db.createObjectStore(STORE.areas, { keyPath: 'id' });
+    const completions = db.createObjectStore(STORE.completions, { keyPath: 'id' });
+    completions.createIndex('day', 'day');
+    completions.createIndex('taskId', 'taskId');
+    db.createObjectStore(STORE.meta, { keyPath: 'key' });
+  },
+];
+
+interface MetaRecord<T> {
+  key: string;
+  value: T;
+}
+
+function promisify<T>(request: IDBRequest<T>): Promise<T> {
+  return new Promise((resolve, reject) => {
+    request.onsuccess = () => resolve(request.result);
+    request.onerror = () => reject(request.error ?? new Error('IndexedDB-Fehler'));
+  });
+}
+
+function transactionDone(tx: IDBTransaction): Promise<void> {
+  return new Promise((resolve, reject) => {
+    tx.oncomplete = () => resolve();
+    tx.onerror = () => reject(tx.error ?? new Error('Transaktion fehlgeschlagen'));
+    tx.onabort = () => reject(tx.error ?? new Error('Transaktion abgebrochen'));
+  });
+}
+
+export function openDatabase(factory: IDBFactory, name: string = DB_NAME): Promise<IDBDatabase> {
+  return new Promise((resolve, reject) => {
+    const request = factory.open(name, MIGRATIONS.length);
+    request.onupgradeneeded = (event) => {
+      const db = request.result;
+      const tx = request.transaction;
+      if (!tx) throw new Error('Keine Upgrade-Transaktion');
+      for (let version = event.oldVersion; version < MIGRATIONS.length; version += 1) {
+        MIGRATIONS[version]?.(db, tx);
+      }
+    };
+    request.onsuccess = () => {
+      const db = request.result;
+      // Ein neuerer Tab mit höherer Version darf upgraden; dieser Tab schließt dann.
+      db.onversionchange = () => db.close();
+      resolve(db);
+    };
+    request.onerror = () =>
+      reject(request.error ?? new Error('Datenbank konnte nicht geöffnet werden'));
+    request.onblocked = () =>
+      reject(
+        new Error(
+          'Die Datenbank wird von einem anderen Tab blockiert. Bitte andere ReDo-Tabs schließen.',
+        ),
+      );
+  });
+}
+
+export interface Repository {
+  load(): Promise<AppData>;
+  /** Schreibt eine Änderungsmenge atomar. */
+  apply(changes: ChangeSet): Promise<void>;
+  /** Ersetzt den gesamten Bestand atomar (Import). */
+  replaceAll(data: AppData): Promise<void>;
+  close(): void;
+}
+
+export async function openRepository(
+  factory: IDBFactory = indexedDB,
+  name: string = DB_NAME,
+): Promise<Repository> {
+  const db = await openDatabase(factory, name);
+
+  async function load(): Promise<AppData> {
+    const tx = db.transaction(ALL_STORES, 'readonly');
+    const [tasks, areas, completions, budget, settings] = await Promise.all([
+      promisify(tx.objectStore(STORE.tasks).getAll() as IDBRequest<Task[]>),
+      promisify(tx.objectStore(STORE.areas).getAll() as IDBRequest<Area[]>),
+      promisify(tx.objectStore(STORE.completions).getAll() as IDBRequest<Completion[]>),
+      promisify(
+        tx.objectStore(STORE.meta).get('budget') as IDBRequest<
+          MetaRecord<BudgetSettings> | undefined
+        >,
+      ),
+      promisify(
+        tx.objectStore(STORE.meta).get('settings') as IDBRequest<MetaRecord<Settings> | undefined>,
+      ),
+    ]);
+    const defaults = createEmptyData();
+    return {
+      tasks,
+      areas,
+      completions,
+      budget: budget?.value ?? defaults.budget,
+      settings: { ...defaults.settings, ...settings?.value },
+    };
+  }
+
+  async function apply(changes: ChangeSet): Promise<void> {
+    const tx = db.transaction(ALL_STORES, 'readwrite');
+    const done = transactionDone(tx);
+    const tasks = tx.objectStore(STORE.tasks);
+    const areas = tx.objectStore(STORE.areas);
+    const completions = tx.objectStore(STORE.completions);
+    const meta = tx.objectStore(STORE.meta);
+    changes.putTasks?.forEach((task) => tasks.put(task));
+    changes.deleteTaskIds?.forEach((id) => tasks.delete(id));
+    changes.putAreas?.forEach((area) => areas.put(area));
+    changes.deleteAreaIds?.forEach((id) => areas.delete(id));
+    changes.putCompletions?.forEach((completion) => completions.put(completion));
+    changes.deleteCompletionIds?.forEach((id) => completions.delete(id));
+    if (changes.budget) meta.put({ key: 'budget', value: changes.budget });
+    if (changes.settings) meta.put({ key: 'settings', value: changes.settings });
+    meta.put({ key: 'dataVersion', value: DATA_SCHEMA_VERSION });
+    await done;
+  }
+
+  async function replaceAll(data: AppData): Promise<void> {
+    const tx = db.transaction(ALL_STORES, 'readwrite');
+    const done = transactionDone(tx);
+    for (const store of ALL_STORES) tx.objectStore(store).clear();
+    data.tasks.forEach((task) => tx.objectStore(STORE.tasks).put(task));
+    data.areas.forEach((area) => tx.objectStore(STORE.areas).put(area));
+    data.completions.forEach((completion) => tx.objectStore(STORE.completions).put(completion));
+    const meta = tx.objectStore(STORE.meta);
+    meta.put({ key: 'budget', value: data.budget });
+    meta.put({ key: 'settings', value: data.settings });
+    meta.put({ key: 'dataVersion', value: DATA_SCHEMA_VERSION });
+    await done;
+  }
+
+  return { load, apply, replaceAll, close: () => db.close() };
+}

@@ -1,0 +1,64 @@
+# ReDo
+
+Offline nutzbare PWA für wiederkehrende und einmalige Aufgaben mit zeitbudgetbasierter Tagesplanung. Primäres Ziel: Android-Handys. Statisch baubar für GitHub Pages, ohne eigenen Server.
+
+Fachliche Grundlage: [`docs/`](docs/README.md) und [`BRANDING.md`](BRANDING.md). Annahmen der Umsetzung und bekannte Einschränkungen: [`docs/IMPLEMENTIERUNGSANNAHMEN.md`](docs/IMPLEMENTIERUNGSANNAHMEN.md).
+
+## Befehle
+
+Voraussetzung: Node.js 24.
+
+| Befehl | Zweck |
+|---|---|
+| `npm install` | Abhängigkeiten installieren |
+| `npm run dev` | Entwicklungsserver (ohne Service Worker) |
+| `npm test` | Unit- und Speichertests (Vitest, fake-indexeddb) |
+| `npm run typecheck` | TypeScript-Prüfung |
+| `npm run lint` | ESLint |
+| `npm run format` | Prettier |
+| `npm run build` | Produktionsbuild nach `dist/` inkl. Service Worker |
+| `npm run preview` | Build lokal unter `/ReDo/` ansehen |
+| `npm run check:offline` | Ende-zu-Ende-Prüfung des Builds in installiertem Google Chrome: Unterpfad `/ReDo/`, Offline-Neustart, Persistenz, Rückgängig, Export/Import, App-Update. Optional Screenshot-Ordner als Argument. |
+| `npm run verify` | Alles oben nacheinander |
+
+## Aufbau
+
+```
+src/domain/    Fachlogik, rein und ohne UI/Speicher: Datum, Wiederholung, Priorität, Budget, Planung, Vorschau, Operationen, Statistik
+src/storage/   IndexedDB mit Migrationen, Sicherungsformat und Importprüfung
+src/app/       Zustand und Aktionen (verbindet Fachlogik und Speicher), Service-Worker-Registrierung
+src/ui/        Preact-Oberfläche
+src/sw/        Vorlage des Service Workers (wird beim Build mit Dateiliste und Version gefüllt)
+tests/         Tests entlang der Prüffälle aus docs/FUNKTIONSUMFANG.md
+scripts/       Ende-zu-Ende-Offline-Prüfung
+public/        Manifest und Icons (aus branding/)
+```
+
+Die Fachlogik bekommt den betrachteten Tag immer explizit übergeben (`today`, `day`), ist dadurch deterministisch und unabhängig testbar. Die Vorschau simuliert Erledigungen nur in einer lokalen Tabelle und verändert nie den echten Datenstand.
+
+## Bedienung
+
+- **Heute:** Zeitbudget-Kachel (Budget, heute erledigt, eingeplant, frei, ggf. Überschreitung), darunter „Im Zeitbudget“, „Einmalige Aufgaben – zusätzlich“ und aufklappbar „Weitere fällige Aufgaben“. Runder Haken = erledigen; danach 10 Sekunden „Rückgängig“. „Reihenfolge ändern“ sortiert nur die aktuelle Ansicht.
+- **Vorschau:** 14 Tage (heute + 13). Schalter „Erledigung für die Vorschau annehmen“ (Standard an, wird gespeichert). Abhaken in einem zukünftigen Tag ist eine echte Erledigung **heute**.
+- **Aufgaben:** Anlegen, bearbeiten, löschen; Filter nach Bereich; „Bereiche“ zum Anlegen, Umbenennen und Löschen eigener Bereiche (Aufgaben bleiben beim Löschen erhalten).
+- **Statistik:** Anzahl und geschätzte Minuten pro tatsächlichem Erledigungstag (letzte 14 Tage, ältere aufklappbar).
+- **Einstellungen:** Wochenprofil, abweichende Tage, Vorschaumodus, Sicherung exportieren/importieren (Import prüft zuerst, zeigt eine Zusammenfassung und ersetzt erst nach Bestätigung vollständig).
+
+## GitHub Pages
+
+Die App nutzt relative Pfade (`base: './'`) und Hash-Routing; sie funktioniert unter `https://<nutzer>.github.io/ReDo/` ohne Anpassung.
+
+Vorbereitet ist der Workflow [`.github/workflows/deploy-pages.yml`](.github/workflows/deploy-pages.yml). Er läuft **nur bei manuellem Start** (Actions → „Deploy GitHub Pages“ → Run workflow) und erfordert in den Repository-Einstellungen unter Pages die Quelle „GitHub Actions“. Bisher wurde nichts veröffentlicht oder gepusht.
+
+Alternativ kann der Inhalt von `dist/` nach `npm run build` auf einen beliebigen statischen HTTPS-Host kopiert werden. Service Worker funktionieren nur über HTTPS oder `localhost`.
+
+## Offline und Updates
+
+Nach dem ersten vollständigen Online-Aufruf liegt die App im Cache des Service Workers; Aufgaben, Verlauf und Einstellungen liegen in IndexedDB. Eine neue Version wird im Hintergrund geladen und per Hinweis „Aktualisieren“ aktiviert. Dabei wird nur der App-Cache ersetzt, Nutzerdaten bleiben unverändert.
+
+## Prüfstand
+
+- 66 Unit-/Speichertests zu den Prüffällen 1–5, 8–27, 29–33, 35, 36.
+- `check:offline`: 18 Prüfungen in Chrome (mobiler Viewport, Touch-Emulation) bestanden, u. a. Prüffälle 7, 16, 28 (Desktop-Chrome) und 29.
+- Manuelles Umsortieren (Prüffälle 6, 34) ist rein UI-seitig und nicht automatisiert getestet; es berührt keine Daten.
+- **Nicht durchgeführt:** Prüfung auf einem echten Android-Gerät (Installation als App, Offline-Start, Datei speichern/auswählen, Touch-Bedienung). Bitte vor dem Einsatz nachholen.

@@ -1,0 +1,110 @@
+# ReDo — Funktionsumfang
+
+## Ziel
+
+**Bestätigt:** ReDo verwaltet Aufgaben und erstellt anhand eines verfügbaren Zeitbudgets Vorschläge für einen Tagesplan. Fälligkeit und Überfälligkeit beeinflussen die Priorität. Der erste Anwendungsfall sind Haushalts- und Putzaufgaben.
+
+## Anforderungen der ersten Version
+
+| ID | Bestätigte Anforderung |
+|---|---|
+| F01 | Die App wird als PWA über GitHub Pages bereitgestellt. Primäres Ziel der ersten Version sind Android-Handys. |
+| F02 | Die App funktioniert offline. |
+| F03 | Die erste Version benötigt keine Synchronisation. |
+| F04 | Aufgaben lassen sich verwalten. Einzelne Bedienaktionen sind noch auszuarbeiten. |
+| F05 | Jede Aufgabe besitzt eine geschätzte Dauer. |
+| F06 | Aufgaben können einen Wiederholungsrhythmus haben. |
+| F07 | Aufgaben ohne Wiederholungsrhythmus sind ebenfalls möglich. |
+| F08 | Aufgaben können optional einem selbst angelegten Raum oder Bereich zugeordnet werden. Dieselbe Tätigkeit in verschiedenen Räumen wird als separate Aufgabe mit eigener Dauer, Fälligkeit, Erledigung und eigenem Rhythmus geführt. Aufgaben ohne Zuordnung sind möglich. Weitere Gliederungsebenen und gemeinsame Tätigkeitsvorlagen sind offen. |
+| F09 | Der Nutzer kann ein Wochenprofil mit einem Zeitbudget je Wochentag festlegen und das Budget für einzelne Kalendertage abweichend anpassen. |
+| F10 | Die App schlägt automatisch passende Aufgaben für heute vor. |
+| F11 | Die Tagesvorschau umfasst 14 Tage. Als vorgeschlagene Zählweise gilt heute plus die folgenden 13 Tage; die Zählweise ist noch nicht ausdrücklich bestätigt. |
+| F12 | Aufgaben besitzen die einstellbare Basis-Wichtigkeit „normal“, „wichtig“ oder „sehr wichtig“. ReDo berechnet daraus eine feinere interne Priorität, die bei zunehmender Überfälligkeit bzw. Liegezeit steigt. Formel bestätigt am 8. Dezember 2026, siehe PLANUNGSREGELN.md, Abschnitt 5. |
+| F13 | Unerledigte Aufgaben bleiben fällig und werden am Folgetag erneut berücksichtigt. |
+| F14 | Zukünftig fällige Aufgaben erscheinen vor ihrem Fälligkeitsdatum nicht automatisch im heutigen Ablauf. In der Vorschau sind sie sichtbar und können bewusst vorzeitig erledigt werden. |
+| F15 | Aufgaben lassen sich abhaken. |
+| F16 | Wiederkehrende Aufgaben unterstützen sowohl Intervalle ab tatsächlicher Erledigung als auch feste Kalenderregeln wie „jeden Freitag“. Bei Intervallen beginnt der Rhythmus nach dem Erledigen neu. Bei Kalenderregeln wird der erledigte Termin erfüllt und der nächste reguläre Termin verwendet, auch bei vorzeitiger Erledigung. Verpasste Termine erzeugen keine mehrfachen Rückstände. |
+| F17 | Im Tagesplan kann der Nutzer die Ausführungsreihenfolge manuell ändern. Dies ist eine persönliche Reihenfolge und verändert weder Wichtigkeit noch die automatische Auswahlpriorität. Die erste Version muss diese Reihenfolge nicht speichern oder nach Neuberechnungen erhalten. Weitere Ansichten mit Umsortierung sind nicht beschlossen. |
+| F18 | Die automatische Auswahl hält das Zeitbudget ein: Passt eine Aufgabe nicht mehr, wird nach einer passenden kürzeren Aufgabe gesucht. Automatische Teilung oder stilles Überschreiten sind nicht vorgesehen. |
+| F19 | Die Mehrtagesvorschau bietet zwei Modi: Erledigung früherer Tagespläne annehmen oder keine Erledigung annehmen. Im ersten Modus wird bei Abweichungen neu berechnet. Die Modi gelten auch für einmalige Aufgaben. Einplanen und Umschalten verändern keine echten Erledigungen. |
+| F20 | Neue Aufgaben sind standardmäßig heute fällig; ein anderes erstes Fälligkeitsdatum kann gewählt werden. Fälligkeit garantiert keinen Platz im heutigen budgetierten Plan. |
+| F21 | Einmalige Aufgaben bleiben nach Erledigung im Verlauf erhalten und kehren nicht automatisch wieder. |
+| F22 | Fällige einmalige Aufgaben werden zusätzlich zu den budgetierten Aufgaben angezeigt. Ihre Dauer wird nicht vom täglichen Zeitbudget abgezogen. Sie bleiben auch sichtbar, wenn das Budget ausgeschöpft ist. Die Regel schließt ein Budget von null ein. |
+| F23 | Jede ausführbare Aufgabe kann höchstens einmal offen sein. Verpasste Wiederholungen erzeugen keine zusätzlichen offenen Kopien. Nach später Erledigung einer Kalenderaufgabe gilt der nächste reguläre Termin. |
+| F24 | Die gewählte Wichtigkeit ist ein Ausgangswert. Wiederholt verpasste Kalendertermine und lange überfällige Aufgaben erhöhen die berechnete Priorität, ohne dass der Nutzer kleinteilige Werte einstellen oder sehen muss. Nach Erledigung wird der angesammelte Überfälligkeitsbonus zurückgesetzt; die gewählte Basis-Wichtigkeit bleibt erhalten. |
+| F25 | Die Erledigungsannahme für die Vorschau ist standardmäßig eingeschaltet. Die letzte Auswahl wird lokal als appweite Einstellung gespeichert und beim erneuten Öffnen wiederhergestellt. |
+| F26 | Bereits heute erledigte wiederkehrende Aufgaben werden bei Neuberechnung vom heutigen Zeitbudget abgezogen. Bei 60 Minuten Budget und 20 Minuten erledigten Aufgaben verbleiben 40 Minuten für weitere Vorschläge. Einmalige Aufgaben bleiben ausgenommen. |
+| F27 | Aufgaben aus zukünftigen Tagesansichten können bereits heute abgehakt werden. Als tatsächlicher Erledigungstag gilt heute, nicht der angezeigte zukünftige Plantag. Bei wiederkehrenden Aufgaben wird die Dauer heute angerechnet, bei einmaligen Aufgaben nicht. Die Zukunftsvorschau wird entsprechend neu berechnet. |
+| F28 | Direkt nach dem Abhaken lässt sich eine Erledigung rückgängig machen. Fälligkeit, Überfälligkeitsbonus, Budget und Statistik müssen dabei konsistent korrigiert werden. Eine spätere Rücknahme über den Verlauf ist für die erste Version nicht erforderlich. Genaue Darstellung und Dauer des unmittelbaren Rückgängig-Angebots sind noch offen. |
+| F29 | Bewusstes manuelles Erledigen über dem verbleibenden Tagesbudget ist zulässig. Die Überschreitung wird angezeigt; die automatische Auswahl hält weiterhin das Budget ein. |
+| F30 | Bereits die erste Version bietet vollständigen Datei-Export und -Import ohne Dropbox. Die Sicherung enthält Aufgaben, Bereiche, Verlauf, Budgets und Einstellungen. Ein Import ersetzt nach Prüfung und Bestätigung den vorhandenen Datenbestand vollständig; kein Zusammenführen. Das Dateiformat ist noch ein technischer Umsetzungsvorschlag. |
+| F31 | Der Nutzer kann eigene Räume oder Bereiche anlegen. Eine Aufgabe braucht keine Raumzuordnung, beispielsweise „Versicherung prüfen“. Beim Löschen eines Bereichs bleiben seine Aufgaben erhalten und werden ohne Zuordnung weitergeführt. Weitere Bearbeitungsdetails sind noch offen. |
+| F32 | Wiederholungen unterstützen „alle X Tage“, „alle X Wochen“ und „alle X Monate“ ab Erledigung sowie feste Wochentage, auch mehrere wie Montag und Donnerstag. Die Fälligkeit besitzt in der ersten Version ein Datum, keine Uhrzeit. |
+| F33 | Bereits die erste Version zeigt fällige wiederkehrende Aufgaben, die nicht mehr ins Budget passen, im aufklappbaren Bereich „Weitere fällige Aufgaben“. Sie können dort manuell abgehakt werden; dabei darf das Budget sichtbar überschritten werden. |
+| F34 | Die geschätzte Dauer einer Erledigung wird zum Erledigungszeitpunkt festgehalten. Spätere Änderungen der Aufgabendauer verändern weder historische Statistikwerte noch bereits erfassten Budgetverbrauch. |
+| F35 | Beim Löschen einer Aufgabe bleibt ihr tatsächlicher Erledigungsverlauf erhalten. Die gelöschte Aufgabe wird nicht mehr geplant; vergangene Statistikwerte und bereits verbrauchtes Tagesbudget bleiben unverändert. |
+
+**Ergänzung zu F18:** Nicht passende fällige wiederkehrende Aufgaben sind nach F33 separat erreichbar. Sie zählen erst bei tatsächlicher Erledigung zum verbrauchten Budget. Ihre zusätzliche Anzeige allein erweitert nicht den automatisch ausgewählten Plan innerhalb des Budgets.
+
+**Abgrenzung:** F18 betrifft die budgetierte Auswahl wiederkehrender Aufgaben. Einmalige Aufgaben nach F22 werden unabhängig davon angezeigt und benötigen keine optionale Übernahme, um trotz ausgeschöpften Budgets sichtbar zu sein. Einmalige Aufgaben mit zukünftigem Termin bleiben nach F14 vor diesem Termin aus dem automatischen Tagesablauf ausgeschlossen.
+
+## Beispiele aus dem Nutzungsszenario
+
+- „Staub wischen“ kommt im Wohnzimmer und im Bad vor.
+- „Müll rausbringen“ kommt nur in der Küche vor.
+- Eine seit gestern fällige, unerledigte wiederkehrende Aufgabe wird heute erneut für die budgetierte Auswahl berücksichtigt. Ob sie tatsächlich hineinpasst, hängt von Priorität und Dauer ab. Eine fällige einmalige Aufgabe wird unabhängig vom Budget angezeigt.
+- Eine erst am Freitag fällige Aufgabe erscheint bis dahin nicht im automatischen Tagesablauf.
+- Bei einem Budget von einer Stunde wird ein entsprechender Aufgabenvorschlag erstellt. Nicht passende Aufgaben werden für die automatische Auswahl ausgelassen; passende kürzere Aufgaben können nachrücken.
+
+## Späterer Ausbau
+
+**Bestätigte Richtung:** Synchronisation kann später ergänzt werden und soll dann Dropbox verwenden. Sie gehört nicht zur ersten Version. Zusammen mit dieser Erweiterung ist die Nutzung im Browser auf dem PC vorgesehen. Zeitpunkt, Konfliktlösung und Benutzerablauf sind nicht festgelegt. Eine Unterstützung von Apple-Geräten ist nicht erforderlich.
+
+## Gewünschte Bonusfunktion: Tagesstatistik
+
+**Bestätigter Wunsch, nachrangig zur Kernplanung:** Eine kleine Statistik zeigt, wie viel an welchem Tag erledigt wurde. Tatsächliche Erledigungen zählen am tatsächlichen Erledigungstag, nicht am ursprünglichen Plan- oder Fälligkeitstag. Simulierte Erledigungen aus der Vorschau zählen nicht.
+
+**Bestätigt:** Anzahl erledigter Aufgaben und Summe ihrer geschätzten Dauern pro Tag anzeigen. Einmalige Aufgaben mitzählen, auch wenn sie nicht das Zeitbudget belasten. Die Minuten sind ausdrücklich geschätzt und nicht mit einer Stoppuhr gemessen. Darstellungsdetails und offene Fragen stehen in [VERLAUF-UND-STATISTIK.md](VERLAUF-UND-STATISTIK.md).
+
+## Noch nicht als Funktionsumfang beschlossen
+
+Erinnerungen, Benachrichtigungen, Timer, tatsächliche Zeitmessung, gemeinsame Haushalte, Konten, Vorlagen und KI-Funktionen wurden bislang nicht angefordert. Lokale Sicherung und Wiederherstellung sind bestätigt. Die Tagesstatistik ist ausdrücklich als Bonus gewünscht.
+
+## Prüffälle aus den bestätigten Anforderungen
+
+1. Eine Aufgabe kann mit Dauer und mit oder ohne Rhythmus geführt werden.
+2. „Staub wischen im Wohnzimmer“ und „Staub wischen im Bad“ haben eigene Dauer, Fälligkeit, Erledigung und eigenen Rhythmus. Das Abhaken im Wohnzimmer erledigt die Aufgabe im Bad nicht. „Müll rausbringen“ kann allein in der Küche existieren.
+3. Eine zukünftig fällige Aufgabe gelangt vor ihrem Termin nicht automatisch in den Tagesplan.
+4. Eine nicht erledigte fällige Aufgabe bleibt nach dem Tageswechsel für die Auswahl verfügbar.
+5. Bei einem Intervall ab Erledigung wird die nächste Fälligkeit nach dem Abhaken vom tatsächlichen Erledigungszeitpunkt aus bestimmt. Bei „jeden Freitag“ bleibt die Regel freitagsbezogen. Eine am Sonntag nachgeholte Freitagsaufgabe ist am nächsten Freitag wieder fällig; eine für morgen angezeigte Freitagsaufgabe, die schon Donnerstag erledigt wird, erst am Freitag der folgenden Woche.
+6. Manuelles Umsortieren im Tagesplan ändert nur die persönliche Ausführungsreihenfolge. Die Basis-Wichtigkeit und berechnete Priorität der Aufgaben bleiben unverändert.
+7. Nach einmaligem vollständigem Laden können die Kernfunktionen ohne Verbindung genutzt werden. Der Offline-Lebenszyklus ist in den technischen Leitplanken beschrieben.
+8. Bei 60 Minuten Budget und drei fälligen Aufgaben mit 40, 30 und 15 Minuten in absteigender Priorität passen die Aufgaben mit 40 und 15 Minuten in den Vorschlag. Die 30-Minuten-Aufgabe bleibt unerledigt und fällig.
+9. Bei eingeschalteter Erledigungsannahme erscheint eine heute eingeplante Aufgabe morgen nicht nochmals als unerledigt, sofern ihre nächste angenommene Fälligkeit erst später liegt. Wird sie tatsächlich nicht erledigt, berücksichtigt die neu berechnete Vorschau sie erneut als fällig. Bei ausgeschalteter Erledigungsannahme bleibt dieselbe offene Aufgabe auch in späteren Tagesvorschlägen verfügbar. Keine simulierte Erledigung wird als echte Erledigung gespeichert.
+10. Bei 60 Minuten Budget können 60 Minuten wiederkehrende Aufgaben und zusätzlich eine fällige einmalige Aufgabe mit 30 Minuten angezeigt werden. Das budgetierte Volumen bleibt 60 Minuten; die zusätzliche Aufgabe hat weiterhin eine eigene Dauer von 30 Minuten.
+11. Bei null Minuten Budget bleibt eine fällige einmalige Aufgabe sichtbar. Eine erst künftig fällige einmalige Aufgabe wird nicht vorzeitig im automatischen Tagesablauf angezeigt.
+12. Eine neu angelegte wiederkehrende Aufgabe ist standardmäßig heute fällig. Passt sie nicht in die heutige budgetierte Auswahl, bleibt sie fällig und kann in der morgigen Vorschau berücksichtigt werden.
+13. Eine Freitagsaufgabe bleibt auch nach zwei verpassten Freitagen genau eine offene Aufgabe. Ihre berechnete Priorität steigt mit dem Rückstand. Die Version je Raum ist dabei eine eigenständige Aufgabe, keine Rückstandskopie.
+14. Bei eingeschalteter Erledigungsannahme wird eine heute zusätzlich angezeigte einmalige Aufgabe für die Vorschau als heute erledigt angenommen und morgen nicht nochmals angezeigt. Bei ausgeschalteter Annahme bleibt sie in den Tagesvorschauen ab ihrer Fälligkeit sichtbar, bis sie tatsächlich erledigt wird. Sie zählt in keinem Modus zum Zeitbudget.
+15. Das Umschalten der Vorschau verändert weder die gewählte Basis-Wichtigkeit noch reale Fälligkeiten, Erledigungen oder die Anzahl offener Aufgaben.
+16. Ohne bisher gespeicherte Auswahl ist die Erledigungsannahme eingeschaltet. Nach Ausschalten, Schließen und erneutem Öffnen bleibt sie ausgeschaltet; dies funktioniert auch offline.
+17. Eine überfällige wiederkehrende Aufgabe verliert beim tatsächlichen Erledigen ihren angesammelten Überfälligkeitsbonus. Ihre Basis-Wichtigkeit bleibt gleich; bei erneutem Rückstand kann für die neue Fälligkeit wieder ein Bonus entstehen.
+18. Ein Samstag mit 90 Minuten im Wochenprofil verwendet dieses Budget. Wird für einen konkreten Samstag eine Ausnahme von 30 Minuten gesetzt, gelten an diesem Datum 30 Minuten; die anderen Samstage behalten 90 Minuten. Diese Zahlen sind nur Beispieldaten, keine vorbelegten Standardwerte.
+19. Nach Erledigung einer wiederkehrenden 20-Minuten-Aufgabe verbleiben bei 60 Minuten Tagesbudget 40 Minuten. Wiederholte Neuberechnung zieht dieselbe Erledigung nicht mehrfach ab.
+20. Eine für morgen angezeigte wiederkehrende Aufgabe mit 15 Minuten wird heute abgehakt. Ihre 15 Minuten werden heute angerechnet und später nicht nochmals allein wegen des ursprünglichen morgigen Plans. Bei Intervall ab Erledigung beginnt die Wiederholung heute. Bei Kalenderregeln gilt der vorgezogene Termin als erfüllt; danach folgt der nächste reguläre Termin.
+21. Eine für morgen angezeigte einmalige Aufgabe kann heute abgehakt werden. Sie ist dann tatsächlich erledigt und bleibt außerhalb des heutigen Zeitbudgets. In der morgigen Vorschau verschwindet sie in beiden Vorschaumodi.
+22. Die Bonusstatistik berücksichtigt nur tatsächliche Erledigungen und ordnet eine vorgezogene Erledigung dem tatsächlichen Tag zu.
+23. Nach Rückgängigmachen einer Erledigung ist die entsprechende Aufgabe wieder offen. Die ursprüngliche Fälligkeit gilt wieder; der Überfälligkeitsbonus wird anhand dieser Fälligkeit und des aktuellen Datums berechnet. Die zurückgenommene Erledigung belastet das Tagesbudget und die Statistik nicht mehr.
+24. Bei 60 Minuten Budget und 50 bereits verbrauchten Minuten darf eine weitere 20-Minuten-Aufgabe manuell erledigt werden. Die App zeigt 70 verbrauchte Minuten und 10 Minuten Überschreitung; sie plant keine weiteren wiederkehrenden Aufgaben automatisch ein.
+25. Zwei tatsächlich erledigte Aufgaben mit 20 Minuten Routine und 15 Minuten einmaliger Aufgabe ergeben in der Statistik zwei Aufgaben und 35 geschätzte Minuten. Das Tagesbudget wird nur mit 20 Minuten belastet.
+26. Eine Aufgabe ohne Raumzuordnung lässt sich mit Dauer, Fälligkeit und gegebenenfalls Rhythmus verwalten und wie andere Aufgaben planen und abhaken.
+27. Eigene Räume oder Bereiche lassen sich anlegen und Aufgaben zuweisen, ohne eine feste Liste vorgegebener Räume verwenden zu müssen.
+28. Daten können auf dem Android-Handy als lokale Sicherungsdatei exportiert und später importiert werden, ohne Dropbox oder eine Internetverbindung vorauszusetzen. Der genaue Importablauf wird noch festgelegt.
+29. Nach Prüfung einer gültigen Sicherung und Bestätigung ersetzt ein Import Aufgaben, Bereiche, Verlauf, Budgets und Einstellungen vollständig. Vorhandene Daten werden nicht mit den importierten Aufgaben zusammengeführt. Eine ungültige Datei darf den aktuellen Bestand nicht verändern.
+30. Eine Aufgabe kann für Montag und Donnerstag konfiguriert werden. Verpasste Wochentage erzeugen trotzdem keine mehrfachen offenen Kopien. Uhrzeit-Eingaben sind in der ersten Version nicht erforderlich.
+31. Bei 60 Minuten Budget und einer 75-Minuten-Aufgabe wird diese nicht automatisch eingeplant, ist aber unter „Weitere fällige Aufgaben“ erreichbar. Manuelles Erledigen zählt ihre 75 Minuten heute und zeigt bei zuvor unverbrauchtem Budget eine Überschreitung von 15 Minuten an.
+32. Nach Löschen des Bereichs „Bad“ bleiben dessen Aufgaben mit unveränderter Dauer, Fälligkeit, Wichtigkeit und Wiederholung erhalten; lediglich die Bereichszuordnung entfällt.
+33. Eine mit 15 Minuten erledigte Aufgabe zählt weiterhin mit 15 Minuten in Statistik und Budget, auch wenn ihre Dauer anschließend auf 20 Minuten geändert wird. Eine spätere neue Erledigung verwendet die dann hinterlegten 20 Minuten.
+34. Aufgaben können für die aktuelle Ansicht umsortiert werden. Nach Neuberechnung oder Neustart darf die erste Version wieder die automatisch berechnete Reihenfolge anzeigen; eine persistente Speicherung ist nicht erforderlich.
+35. Eine Aufgabe mit früheren Erledigungen wird gelöscht. Sie erscheint nicht mehr in neuen Tagesplänen; ihre bisherigen Erledigungen zählen weiterhin mit ihren historischen Dauerwerten in Statistik und Budget. Auch ein erneuter App-Start oder Export/Import darf diese Werte nicht verlieren.
+36. Unmittelbares Rückgängigmachen korrigiert die betroffene Erledigung konsistent. Die erste Version bietet keine nachträgliche Rücknahme von Erledigungen über den Verlauf an.

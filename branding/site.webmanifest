@@ -1,0 +1,22 @@
+{
+  "display": "standalone",
+  "icons": [
+    {
+      "purpose": "any",
+      "type": "image/png",
+      "src": "app-icon-192.png",
+      "sizes": "192x192"
+    },
+    {
+      "purpose": "any",
+      "type": "image/png",
+      "src": "app-icon-512.png",
+      "sizes": "512x512"
+    }
+  ],
+  "short_name": "ReDo",
+  "background_color": "#101728",
+  "name": "ReDo",
+  "theme_color": "#244BFF",
+  "start_url": "/"
+}
