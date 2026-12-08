@@ -41,6 +41,8 @@ Für die erste Version sind feste Wochentage bestätigt; weitere Kalenderregeln 
 
 Fällige einmalige Aufgaben werden zusätzlich zum budgetierten Plan angezeigt. Ihre Dauer zählt nicht zum täglichen Zeitbudget; sie bleiben bei ausgeschöpftem Budget und auch bei einem Budget von null sichtbar. Ihre Dauer bleibt als Aufgabeninformation erhalten. Ein zukünftiger Termin wird dadurch nicht vorgezogen.
 
+**Geändert (8. Dezember 2026, §16):** Die Regeln dieses Abschnitts zum Budget gelten nur noch für einmalige Aufgaben, bei denen „Zählt zum Tagesbudget“ abgewählt ist. Neue einmalige Aufgaben zählen standardmäßig zum Budget.
+
 **Vorschlag für die Darstellung:** Zwei erkennbare Bereiche „Im Zeitbudget“ und „Einmalige Aufgaben – zusätzlich“. Die Dauer der einmaligen Aufgaben separat ausweisen, damit ein Plan mit 60 Minuten Routineaufgaben plus 30 Minuten Einmalaufgaben nicht als insgesamt nur 60 Minuten dargestellt wird. Die konkrete Anordnung ist noch offen.
 
 **Bestätigt:** Bei aktivierter Erledigungsannahme gilt die zusätzliche Anzeige einer fälligen einmaligen Aufgabe als angenommene Erledigung an diesem Tag. Sie fehlt dadurch in späteren Vorschautagen. Bei deaktivierter Annahme bleibt sie ab ihrer Fälligkeit in den späteren Tagesansichten sichtbar, bis sie tatsächlich abgehakt wird. Beide Modi lassen das Zeitbudget unberührt. Die Einzelheiten stehen in Abschnitt 7.
@@ -222,3 +224,15 @@ Berechnungsdetails (Fälligkeit und Priorität je Durchgang, verfallende Durchg�
 - Unmittelbar danach lässt sich das Wegklicken wie eine Erledigung rückgängig machen (§11).
 
 Umsetzungsdetails (Speicherung, Arbeitspakete, Bedienung) stehen in IMPLEMENTIERUNGSANNAHMEN.md (A30–A33).
+
+## 16. Einmalige Aufgaben im Zeitbudget
+
+**Bestätigt (8. Dezember 2026):** Bei einmaligen Einzelaufgaben ist wählbar, ob sie zum Tagesbudget zählen. Das ändert §4 und §10 für diese Aufgaben.
+
+- **Standard:** Neue einmalige Aufgaben zählen zum Budget.
+- **Mit Budget:** Die Aufgabe wird wie eine wiederkehrende nach §6 eingeplant: nach Priorität, nur wenn ihre ganze Dauer in die Restzeit passt, sonst unter „Weitere fällige Aufgaben“. Abhaken – auch vorzeitig aus einer zukünftigen Ansicht – verbraucht heutiges Budget. In der Vorschau mit Erledigungsannahme gilt sie nur als erledigt, wenn sie eingeplant war (§7).
+- **Ohne Budget:** Unverändert nach §4: zusätzlich sichtbar, auch bei null Restbudget, ohne Budgetverbrauch.
+- **Geltung:** Wiederkehrende Aufgaben zählen immer. Arbeitspakete folgen §13; einmalige Pakete bleiben ohne Budget.
+- **Bestand:** Vor dieser Änderung angelegte einmalige Aufgaben zählen weiterhin nicht zum Budget. Bereits erfasste Erledigungen ändern sich nicht.
+
+Umsetzungsdetails stehen in IMPLEMENTIERUNGSANNAHMEN.md (A34–A35).

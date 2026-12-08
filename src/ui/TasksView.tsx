@@ -94,6 +94,9 @@ function TaskCard({
         {!inPackage && (
           <span class="task__recurrence">
             {recurrenceLabel(task.recurrence)}
+            {task.recurrence.kind === 'once' &&
+              !task.countsTowardBudget &&
+              ' · außerhalb des Zeitbudgets'}
             {stacking &&
               ` · stapelt${task.stackMax !== null ? ` (höchstens ${task.stackMax}×)` : ''}`}
           </span>

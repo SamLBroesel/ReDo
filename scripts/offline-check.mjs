@@ -122,7 +122,7 @@ try {
   await page.getByText('Wochenprofil gespeichert.').waitFor();
 
   // ---------- Aufgaben anlegen ----------
-  async function addTask(name, minutes, { once = false, area = null } = {}) {
+  async function addTask(name, minutes, { once = false, noBudget = false, area = null } = {}) {
     await go('#/aufgaben/neu');
     const dialog = page.getByRole('dialog', { name: 'Aufgabe hinzufügen' });
     await dialog.getByLabel('Name', { exact: true }).fill(name);
@@ -132,12 +132,15 @@ try {
       await dialog.getByLabel('Name des neuen Bereichs').fill(area);
     }
     if (once) await dialog.getByText('Keine', { exact: true }).click();
+    if (noBudget) {
+      await dialog.getByRole('switch', { name: /Zählt zum Tagesbudget/ }).uncheck({ force: true });
+    }
     await dialog.getByRole('button', { name: 'Speichern' }).click();
     await dialog.waitFor({ state: 'hidden' });
   }
   await addTask('Staub wischen Bad', 20, { area: 'Bad' });
   await addTask('Fenster putzen', 50);
-  await addTask('Versicherung prüfen', 15, { once: true });
+  await addTask('Versicherung prüfen', 15, { once: true, noBudget: true });
 
   await go('#/heute');
   const checkBad = page.getByRole('button', { name: '„Staub wischen Bad“ erledigen' });
@@ -200,6 +203,10 @@ try {
   check(
     await page.getByText('Offline angelegt').isVisible(),
     'Offline angelegte Aufgabe übersteht Neustart',
+  );
+  check(
+    (await page.getByText('Einmalig · außerhalb des Zeitbudgets').count()) === 1,
+    'Budget-Option einmaliger Aufgaben: Standard zählt, abgewählte als „außerhalb“ markiert',
   );
   await go('#/statistik');
   check(

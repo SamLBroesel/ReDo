@@ -287,8 +287,8 @@ export function DayPlanView({ plan, today, areas, allowReorder }: DayPlanViewPro
           {plan.budgeted.length === 0 ? (
             <p class="section__empty">
               {budget.available === 0
-                ? 'Kein freies Zeitbudget für wiederkehrende Aufgaben.'
-                : 'Keine wiederkehrende Aufgabe passt in das freie Zeitbudget.'}
+                ? 'Kein freies Zeitbudget mehr.'
+                : 'Keine fällige Aufgabe passt in das freie Zeitbudget.'}
             </p>
           ) : (
             <ul class="task-list">

@@ -144,6 +144,8 @@ export interface TaskInput {
   stacking: boolean;
   /** Höchstzahl offener Durchgänge beim Stapeln oder `null` = ohne eigene Grenze. */
   stackMax: number | null;
+  /** Nur für einmalige Einzelaufgaben wählbar; wiederkehrende zählen immer. */
+  countsTowardBudget: boolean;
 }
 
 function isWholeNumberInRange(value: unknown, min: number, max: number): value is number {
@@ -199,6 +201,11 @@ export function validateTaskInput(
   return errors;
 }
 
+/** Budgetbezug: wiederkehrende und Paketaufgaben immer, einmalige Einzelaufgaben nach Wahl. */
+function budgetOf(input: TaskInput): boolean {
+  return input.packageId !== null || isRecurring(input.recurrence) || input.countsTowardBudget;
+}
+
 /** Stapeln gilt nur für eigenständige wiederkehrende Aufgaben. */
 function stackingOf(input: TaskInput): Pick<Task, 'stacking' | 'stackMax'> {
   const stacking = input.stacking && input.packageId === null && isRecurring(input.recurrence);
@@ -235,6 +242,7 @@ export function createTask(
     done: false,
     packageId: input.packageId,
     ...stackingOf(input),
+    countsTowardBudget: budgetOf(input),
     createdAt: now,
     updatedAt: now,
   };
@@ -314,6 +322,7 @@ export function updateTask(
     dueDate: input.dueDate,
     packageId: input.packageId,
     ...stackingOf(input),
+    countsTowardBudget: budgetOf(input),
     done: packageChanged ? false : existing.done,
     updatedAt: now,
   };
@@ -438,7 +447,7 @@ function finishTask(
     day: today,
     completedAt,
     minutes: task.durationMinutes,
-    countsTowardBudget: recurring && !skipped,
+    countsTowardBudget: (recurring || task.countsTowardBudget) && !skipped,
     taskName: task.name,
     previousDueDate: task.dueDate,
     previousDone: task.done,
@@ -635,6 +644,8 @@ export function deletePackage(
       packageId: null,
       importance: workPackage.importance,
       recurrence: { ...workPackage.recurrence },
+      // Einmalige Pakete verbrauchten kein Budget – ihre Aufgaben ebenso wenig.
+      countsTowardBudget: recurring,
       updatedAt: now,
     };
     if (!member.done) return { ...base, dueDate: workPackage.dueDate, done: false };

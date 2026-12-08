@@ -42,6 +42,7 @@ Die Fachlogik bekommt den betrachteten Tag immer explizit übergeben (`today`, `
 - **Vorschau:** 14 Tage (heute + 13). Schalter „Erledigung für die Vorschau annehmen“ (Standard an, wird gespeichert). Abhaken in einem zukünftigen Tag ist eine echte Erledigung **heute**.
 - **Aufgaben:** Anlegen, bearbeiten, löschen; Filter nach Bereich; „Bereiche“ zum Anlegen, Umbenennen und Löschen eigener Bereiche (Aufgaben bleiben beim Löschen erhalten).
 - **Arbeitspakete:** „+ Arbeitspaket“ fasst Aufgaben zusammen, die nur gemeinsam sinnvoll sind (z. B. Fenster putzen, Fensterbrett, Rahmen). Fälligkeit, Wichtigkeit und Wiederholung legt das Paket fest; Aufgaben werden über „Aufgabe zum Paket hinzufügen“ oder im Aufgabenformular zugeordnet. In „Heute“ erscheint das Paket als Einheit (ganz oder gar nicht im Budget), die Aufgaben werden einzeln abgehakt; die nächste Runde beginnt, wenn alle erledigt sind. „Auflösen“ macht die Aufgaben wieder zu einzelnen Aufgaben.
+- **Einmalige Aufgaben und Budget:** Im Aufgabenformular „Zählt zum Tagesbudget“ (Standard an). An: Planung wie wiederkehrende Aufgaben. Aus: erscheint zusätzlich unter „Einmalige Aufgaben – zusätzlich“ und verbraucht keine Zeit.
 - **Stapeln:** Im Aufgabenformular „Verpasste Wiederholungen stapeln“ (optional mit Höchstzahl). Nicht erledigte Termine kommen dann als weitere Durchgänge hinzu („Durchgang 1 von 2“); jeder Durchgang wird einzeln eingeplant und abgehakt.
 - **Statistik:** Anzahl und geschätzte Minuten pro tatsächlichem Erledigungstag (letzte 14 Tage, ältere aufklappbar).
 - **Einstellungen:** Wochenprofil, abweichende Tage, Vorschaumodus, Sicherung exportieren/importieren (Import prüft zuerst, zeigt eine Zusammenfassung und ersetzt erst nach Bestätigung vollständig).
@@ -62,7 +63,7 @@ Nach dem ersten vollständigen Online-Aufruf liegt die App im Cache des Service 
 
 ## Prüfstand
 
-- 108 Unit-/Speichertests zu den Prüffällen 1–5, 8–27, 29–33, 35–44 (Arbeitspakete in `tests/packages.test.ts`, Stapeln und Wegklicken in `tests/stacking-skip.test.ts`).
-- `check:offline`: 22 Prüfungen in Chrome (mobiler Viewport, Touch-Emulation) bestanden, u. a. Prüffälle 7, 16, 28 (Desktop-Chrome), 29, ein Arbeitspaket-Ablauf, Wegklicken und die Stapel-Option.
+- 118 Unit-/Speichertests zu den Prüffällen 1–5, 8–27, 29–33, 35–46 (Arbeitspakete in `tests/packages.test.ts`, Stapeln und Wegklicken in `tests/stacking-skip.test.ts`, Budget-Option in `tests/budget-option.test.ts`).
+- `check:offline`: 23 Prüfungen in Chrome (mobiler Viewport, Touch-Emulation) bestanden, u. a. Prüffälle 7, 16, 28 (Desktop-Chrome), 29, ein Arbeitspaket-Ablauf, Wegklicken, die Stapel-Option und die Budget-Option einmaliger Aufgaben.
 - Manuelles Umsortieren (Prüffälle 6, 34) ist rein UI-seitig und nicht automatisiert getestet; es berührt keine Daten.
 - **Nicht durchgeführt:** Prüfung auf einem echten Android-Gerät (Installation als App, Offline-Start, Datei speichern/auswählen, Touch-Bedienung). Bitte vor dem Einsatz nachholen.

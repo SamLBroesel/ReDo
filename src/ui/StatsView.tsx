@@ -17,8 +17,8 @@ function StatRow({ stat, label, max }: { stat: DayStatistic; label: string; max:
         <span>{minutesLabel(stat.minutes)} geschätzt</span>
         {stat.count > 0 && (
           <small>
-            Routine {minutesLabel(stat.routineMinutes)} · einmalig{' '}
-            {minutesLabel(stat.oneTimeMinutes)}
+            im Budget {minutesLabel(stat.budgetMinutes)} · zusätzlich{' '}
+            {minutesLabel(stat.extraMinutes)}
           </small>
         )}
       </span>
@@ -37,8 +37,7 @@ export function StatsView({ state }: { state: AppState }) {
   const recent = dayRange(firstRecent, RECENT_DAYS)
     .reverse()
     .map(
-      (day) =>
-        byDay.get(day) ?? { day, count: 0, minutes: 0, routineMinutes: 0, oneTimeMinutes: 0 },
+      (day) => byDay.get(day) ?? { day, count: 0, minutes: 0, budgetMinutes: 0, extraMinutes: 0 },
     );
   const older = stats.filter((stat) => stat.day < firstRecent);
   const max = Math.max(0, ...stats.map((stat) => stat.minutes));

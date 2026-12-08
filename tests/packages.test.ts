@@ -288,6 +288,7 @@ describe('Arbeitspakete verwalten', () => {
       packageId: created.package.id,
       stacking: false,
       stackMax: null,
+      countsTowardBudget: false,
     };
     data = createTask(data, input, ctx).data;
     expect(data.tasks[0]!.packageId).toBe(created.package.id);
@@ -339,6 +340,7 @@ describe('Arbeitspakete verwalten', () => {
         packageId: null,
         stacking: false,
         stackMax: null,
+        countsTowardBudget: false,
       },
       ctx,
       TUESDAY,

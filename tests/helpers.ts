@@ -23,6 +23,10 @@ export function makeTask(overrides: Partial<Task> & { recurrence?: Recurrence } 
     packageId: null,
     stacking: false,
     stackMax: null,
+    // Bestandsregel: einmalige Einzelaufgaben ohne Budget, sonst mit Budget
+    countsTowardBudget:
+      (overrides.recurrence?.kind ?? 'interval') !== 'once' ||
+      (overrides.packageId ?? null) !== null,
     durationMinutes: 10,
     importance: 'normal',
     recurrence: { kind: 'interval', every: 7, unit: 'day' },

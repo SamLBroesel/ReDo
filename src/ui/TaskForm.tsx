@@ -15,6 +15,8 @@ interface FormState {
   stacking: boolean;
   /** Höchstzahl als Texteingabe; leer = ohne Grenze. */
   stackMax: string;
+  /** Einmalige Aufgabe zählt zum Tagesbudget (Standard: ja). */
+  countsTowardBudget: boolean;
 }
 
 const NEW_AREA = '__neu__';
@@ -48,12 +50,14 @@ export function TaskForm({
     schedule: scheduleFrom(task, today),
     stacking: task?.stacking ?? false,
     stackMax: task?.stackMax != null ? String(task.stackMax) : '',
+    countsTowardBudget: task?.countsTowardBudget ?? true,
   }));
   const [errors, setErrors] = useState<string[]>([]);
   const [saving, setSaving] = useState(false);
   const update = (patch: Partial<FormState>) => setForm((current) => ({ ...current, ...patch }));
   const inPackage = form.packageId !== '';
   const canStack = !inPackage && form.schedule.kind !== 'once';
+  const isOnce = !inPackage && form.schedule.kind === 'once';
 
   const changePackage = (packageId: string) => {
     // Verlässt die Aufgabe ein Paket, übernimmt sie dessen Rhythmus als Vorschlag.
@@ -78,6 +82,7 @@ export function TaskForm({
       canStack && form.stacking && form.stackMax.trim() !== ''
         ? (parseWholeNumber(form.stackMax) ?? Number.NaN)
         : null,
+    countsTowardBudget: form.countsTowardBudget,
   });
 
   const submit = async (event: Event) => {
@@ -217,8 +222,32 @@ export function TaskForm({
             value={form.schedule}
             onChange={(patch) => update({ schedule: { ...form.schedule, ...patch } })}
             dueLabel={task ? 'Nächste Fälligkeit' : 'Erstmals fällig am'}
-            onceHint="Einmalige Aufgabe: erscheint ab Fälligkeit zusätzlich zum Zeitbudget."
+            onceHint={
+              form.countsTowardBudget
+                ? 'Einmalige Aufgabe: wird ab Fälligkeit im Zeitbudget eingeplant und ist danach abgeschlossen.'
+                : 'Einmalige Aufgabe: erscheint ab Fälligkeit zusätzlich zum Zeitbudget und verbraucht keine Zeit davon.'
+            }
           />
+        )}
+
+        {isOnce && (
+          <label class="switch">
+            <input
+              type="checkbox"
+              role="switch"
+              checked={form.countsTowardBudget}
+              onChange={(event) => update({ countsTowardBudget: event.currentTarget.checked })}
+            />
+            <span class="switch__track" aria-hidden="true" />
+            <span class="switch__text">
+              <strong>Zählt zum Tagesbudget</strong>
+              <small>
+                {form.countsTowardBudget
+                  ? 'Wird wie wiederkehrende Aufgaben im Zeitbudget eingeplant; passt sie nicht, steht sie unter „Weitere fällige Aufgaben“.'
+                  : 'Erscheint immer zusätzlich, auch bei vollem Zeitbudget, und verbraucht beim Abhaken keine Zeit davon.'}
+              </small>
+            </span>
+          </label>
         )}
 
         {canStack && (

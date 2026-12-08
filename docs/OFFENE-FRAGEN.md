@@ -180,6 +180,10 @@ Soll ein Import den vorhandenen Datenbestand nach Bestätigung vollständig erse
 
 **Bestätigte Entscheidung (8. Dezember 2026):** Nicht nötige Aufgaben lassen sich wegklicken. Der Termin rückt weiter wie beim Abhaken, ohne Budget und Statistik. Bei stapelnden Aufgaben entfernt ein Klick einen Durchgang. Siehe PLANUNGSREGELN.md §15 und F38.
 
+### Q29 — Einmalige Aufgaben im Zeitbudget
+
+**Bestätigte Entscheidung (8. Dezember 2026):** Bei einmaligen Einzelaufgaben ist wählbar, ob sie zum Tagesbudget zählen; Standard für neue Aufgaben: ja. Zählende Aufgaben werden wie wiederkehrende eingeplant. Vorhandene einmalige Aufgaben behalten das bisherige Verhalten. Ändert die Zusatzregel und Q09/Q16 für diese Aufgaben. Siehe PLANUNGSREGELN.md §16 und F39.
+
 Hinweis zur Nummerierung: Diese Q-IDs sind stabile Dokument-Referenzen und entsprechen nicht durchgehend den fortlaufenden Gesprächsnummern. Die Gesprächsantworten 26–30 sind in Q08, Q22, Q24, Q20 und Q25 übernommen.
 
 ## Entscheidungsprotokoll
@@ -215,3 +219,4 @@ Hinweis zur Nummerierung: Diese Q-IDs sind stabile Dokument-Referenzen und entsp
 | Q26 | Arbeitspakete: Rhythmus, Fälligkeit und Wichtigkeit vom Paket; einzeln abhaken; neue Runde nach allen Aufgaben; Budget ganz oder gar nicht; auch einmalig | Bestätigt; Verwaltungsdetails als Annahmen A19–A25 |
 | Q27 | Stapeln optional je wiederkehrender Aufgabe; jeder Durchgang einzeln im Budget; optionale Höchstzahl | Bestätigt; Berechnungsdetails als Annahmen A26–A29 |
 | Q28 | Wegklicken: Termin rückt weiter wie beim Abhaken, ohne Budget und Statistik; bei Stapel ein Durchgang je Klick | Bestätigt; Umsetzungsdetails als Annahmen A30–A33 |
+| Q29 | Einmalige Einzelaufgaben: „Zählt zum Tagesbudget“ wählbar, Standard ja, dann Planung wie wiederkehrend; Bestand behält „kein Budget“ | Bestätigt; Details als Annahmen A34–A35 |

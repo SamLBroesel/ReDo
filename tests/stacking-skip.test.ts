@@ -171,6 +171,7 @@ describe('Stapelnde Aufgaben', () => {
       packageId: null,
       stacking: true,
       stackMax: 3,
+      countsTowardBudget: false,
     };
     const created = createTask(makeData(), input, ctx).data.tasks[0]!;
     expect(created.stacking).toBe(false);

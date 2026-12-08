@@ -5,10 +5,10 @@ export interface DayStatistic {
   count: number;
   /** Summe der beim Abhaken festgehaltenen geschätzten Minuten. */
   minutes: number;
-  /** Davon wiederkehrende Aufgaben (budgetrelevant). */
-  routineMinutes: number;
-  /** Davon einmalige Aufgaben (nicht budgetrelevant). */
-  oneTimeMinutes: number;
+  /** Davon budgetrelevant (wiederkehrende und einmalige mit Budget). */
+  budgetMinutes: number;
+  /** Davon außerhalb des Budgets (einmalige ohne Budget). */
+  extraMinutes: number;
 }
 
 /**
@@ -25,13 +25,13 @@ export function dailyStatistics(completions: readonly Completion[]): DayStatisti
       day: completion.day,
       count: 0,
       minutes: 0,
-      routineMinutes: 0,
-      oneTimeMinutes: 0,
+      budgetMinutes: 0,
+      extraMinutes: 0,
     };
     entry.count += 1;
     entry.minutes += completion.minutes;
-    if (completion.countsTowardBudget) entry.routineMinutes += completion.minutes;
-    else entry.oneTimeMinutes += completion.minutes;
+    if (completion.countsTowardBudget) entry.budgetMinutes += completion.minutes;
+    else entry.extraMinutes += completion.minutes;
     byDay.set(completion.day, entry);
   }
   return [...byDay.values()].sort((a, b) => (a.day < b.day ? 1 : a.day > b.day ? -1 : 0));

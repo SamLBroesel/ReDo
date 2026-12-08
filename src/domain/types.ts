@@ -67,6 +67,12 @@ export interface Task {
   stacking: boolean;
   /** Höchstzahl gleichzeitig offener Durchgänge beim Stapeln; `null` = ohne eigene Grenze. */
   stackMax: number | null;
+  /**
+   * Zählt zum Tagesbudget. Wiederkehrende Aufgaben immer (`true`). Einmalige
+   * Einzelaufgaben wählbar (Standard `true`); ohne Budget erscheinen sie
+   * zusätzlich. Bei Paketaufgaben ohne Bedeutung – dort gilt das Paket.
+   */
+  countsTowardBudget: boolean;
   createdAt: string;
   updatedAt: string;
 }

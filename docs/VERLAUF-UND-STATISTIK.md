@@ -14,7 +14,7 @@ Eine heute erledigte Aufgabe aus dem morgigen Plan zählt heute. Der ursprüngli
 
 - Je Tag die Anzahl erledigter Aufgaben anzeigen.
 - Je Tag die Summe ihrer geschätzten Dauern anzeigen, ausdrücklich als geschätzte Minuten und nicht als gemessene Arbeitszeit.
-- Einmalige Aufgaben mitzählen, obwohl sie das Tagesbudget nicht reduzieren.
+- Einmalige Aufgaben mitzählen, auch wenn sie das Tagesbudget nicht reduzieren (ob sie es tun, ist seit F39 je Aufgabe wählbar).
 
 Beispiel: 40 Minuten Routine plus 25 Minuten einmalige Aufgaben ergeben 65 geschätzte erledigte Minuten; das Budget wurde trotzdem nur mit 40 Minuten belastet.
 

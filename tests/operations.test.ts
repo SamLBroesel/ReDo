@@ -23,6 +23,7 @@ const baseInput: TaskInput = {
   packageId: null,
   stacking: false,
   stackMax: null,
+  countsTowardBudget: false,
   durationMinutes: 5,
   importance: 'normal',
   recurrence: { kind: 'weekdays', days: [4, 1] },
@@ -105,7 +106,7 @@ describe('Erledigen und Verlauf', () => {
     data = completeTask(data, routine.id, TUESDAY, ctx).data;
     data = completeTask(data, once.id, TUESDAY, ctx).data;
     expect(dailyStatistics(data.completions)).toEqual([
-      { day: TUESDAY, count: 2, minutes: 35, routineMinutes: 20, oneTimeMinutes: 15 },
+      { day: TUESDAY, count: 2, minutes: 35, budgetMinutes: 20, extraMinutes: 15 },
     ]);
     expect(consumedMinutes(data.completions, TUESDAY)).toBe(20);
   });

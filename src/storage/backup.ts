@@ -126,6 +126,7 @@ function readTask(value: unknown, index: number, c: Checker): Task | null {
       `${where}: ungültiges Arbeitspaket.`,
     ),
     c.check(typeof value.stacking === 'boolean', `${where}: ungültige Stapel-Einstellung.`),
+    c.check(typeof value.countsTowardBudget === 'boolean', `${where}: Budgetbezug fehlt.`),
     c.check(
       value.stackMax === null || isInt(value.stackMax, 2, MAX_STACK),
       `${where}: ungültige Höchstzahl beim Stapeln.`,
@@ -140,6 +141,10 @@ function readTask(value: unknown, index: number, c: Checker): Task | null {
   c.check(
     !(value.done === true && value.packageId === null && recurrence.kind !== 'once'),
     `${where}: Nur einmalige Aufgaben können erledigt sein.`,
+  );
+  c.check(
+    value.countsTowardBudget === true || (value.packageId === null && recurrence.kind === 'once'),
+    `${where}: Nur einmalige Einzelaufgaben können außerhalb des Budgets liegen.`,
   );
   c.check(
     !(value.stacking === true && (value.packageId !== null || recurrence.kind === 'once')),
@@ -157,6 +162,7 @@ function readTask(value: unknown, index: number, c: Checker): Task | null {
     packageId: value.packageId as string | null,
     stacking: value.stacking as boolean,
     stackMax: value.stackMax as number | null,
+    countsTowardBudget: value.countsTowardBudget as boolean,
     createdAt: value.createdAt as string,
     updatedAt: value.updatedAt as string,
   };
@@ -340,6 +346,26 @@ function migrateBackupData(formatVersion: number, data: unknown): unknown {
             isObject(completion) ? { skipped: false, ...completion } : completion,
           )
         : current.completions,
+    };
+  }
+  if (formatVersion < 4 && isObject(current)) {
+    // Format 3 → 4: Budgetbezug je Aufgabe; einmalige behalten „kein Budget“.
+    current = {
+      ...current,
+      tasks: Array.isArray(current.tasks)
+        ? current.tasks.map((task) =>
+            isObject(task)
+              ? {
+                  countsTowardBudget: !(
+                    isObject(task.recurrence) &&
+                    task.recurrence.kind === 'once' &&
+                    (task.packageId ?? null) === null
+                  ),
+                  ...task,
+                }
+              : task,
+          )
+        : current.tasks,
     };
   }
   return current;

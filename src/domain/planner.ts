@@ -55,9 +55,9 @@ export interface DayPlan {
   day: IsoDate;
   /** Automatisch ausgewählte wiederkehrende Einheiten innerhalb des Budgets. */
   budgeted: PlannedItem[];
-  /** Fällige einmalige Aufgaben und Pakete, zusätzlich und außerhalb des Budgets. */
+  /** Fällige einmalige Aufgaben und Pakete ohne Budgetbezug, zusätzlich und außerhalb des Budgets. */
   oneTime: PlannedItem[];
-  /** Fällige wiederkehrende Einheiten, die nicht mehr ins Budget passen. */
+  /** Fällige budgetrelevante Einheiten, die nicht mehr ins Budget passen. */
   furtherDue: PlannedItem[];
   budget: BudgetStatus;
   budgetedMinutes: number;
@@ -152,6 +152,15 @@ export function isRecurringItem(item: PlannedItem): boolean {
 }
 
 /**
+ * Wird im Zeitbudget eingeplant: wiederkehrende Einheiten sowie einmalige
+ * Einzelaufgaben, die zum Budget zählen. Einmalige Pakete und einmalige
+ * Aufgaben ohne Budget erscheinen zusätzlich.
+ */
+export function isBudgetedItem(item: PlannedItem): boolean {
+  return isRecurringItem(item) || (item.kind === 'task' && item.task.countsTowardBudget);
+}
+
+/**
  * Plan für einen Tag:
  * 1. verfügbare Einheiten bestimmen (offen und spätestens an `day` fällig),
  * 2. nach dynamischer Priorität sortieren,
@@ -162,8 +171,8 @@ export function isRecurringItem(item: PlannedItem): boolean {
  */
 export function planDay(input: PlanDayInput): DayPlan {
   const units = availableUnits(input);
-  const recurring = units.filter(isRecurringItem).sort(compareRanked);
-  const oneTime = units.filter((item) => !isRecurringItem(item)).sort(compareRanked);
+  const recurring = units.filter(isBudgetedItem).sort(compareRanked);
+  const oneTime = units.filter((item) => !isBudgetedItem(item)).sort(compareRanked);
 
   const status = budgetStatus(input.budgetMinutes, input.consumedMinutes);
   let remaining = status.available;
