@@ -12,6 +12,7 @@ export default tseslint.config(
         console: 'readonly',
         process: 'readonly',
         URL: 'readonly',
+        Request: 'readonly',
         structuredClone: 'readonly',
         // Code in page.evaluate läuft im Browser
         window: 'readonly',
@@ -29,6 +30,7 @@ export default tseslint.config(
         caches: 'readonly',
         fetch: 'readonly',
         URL: 'readonly',
+        Request: 'readonly',
         __ASSETS__: 'readonly',
       },
     },

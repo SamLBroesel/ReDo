@@ -283,10 +283,14 @@ try {
 
   // ---------- Export (offline) ----------
   await go('#/einstellungen');
+  // Je nach Build mit oder ohne VITE_DROPBOX_APP_KEY (z. B. aus .env.local).
+  const withKey = await page.getByRole('button', { name: 'Mit Dropbox verbinden' }).isVisible();
   check(
     (await page.getByRole('heading', { name: 'Dropbox-Abgleich' }).isVisible()) &&
-      (await page.getByText('kein Dropbox-Zugang hinterlegt').isVisible()),
-    'Ohne App-Key: Dropbox-Abgleich als nicht verfügbar erklärt, App bleibt lokal nutzbar',
+      (withKey || (await page.getByText('kein Dropbox-Zugang hinterlegt').isVisible())),
+    withKey
+      ? 'Mit App-Key: „Mit Dropbox verbinden“ wird angeboten'
+      : 'Ohne App-Key: Dropbox-Abgleich als nicht verfügbar erklärt, App bleibt lokal nutzbar',
   );
   const [download] = await Promise.all([
     page.waitForEvent('download'),

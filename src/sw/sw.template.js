@@ -10,7 +10,16 @@ const toUrl = (path) => new URL(path, self.location.href).href;
 const INDEX_URL = toUrl('./index.html');
 
 self.addEventListener('install', (event) => {
-  event.waitUntil(caches.open(CACHE_NAME).then((cache) => cache.addAll(PRECACHE.map(toUrl))));
+  // `cache: 'reload'` umgeht den HTTP-Cache des Browsers: GitHub Pages liefert index.html,
+  // Manifest und Icons mit max-age=600 aus. Ohne das könnte der neue Worker die alte
+  // index.html (mit Verweis auf das alte Skript) in seinen Cache übernehmen.
+  event.waitUntil(
+    caches
+      .open(CACHE_NAME)
+      .then((cache) =>
+        cache.addAll(PRECACHE.map((path) => new Request(toUrl(path), { cache: 'reload' }))),
+      ),
+  );
   // Kein automatisches skipWaiting: Updates werden aktiviert, wenn der Nutzer zustimmt.
   // Beim allerersten Install gibt es keinen alten Worker, er wird sofort aktiv.
 });
