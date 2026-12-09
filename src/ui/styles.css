@@ -634,8 +634,20 @@ a {
   stroke: var(--redo-lime);
 }
 
+/* Offen: ohne Haken; der Haken erscheint nur als Vorschau bei Hover/Fokus. */
+.check .redo-mark__tick {
+  opacity: 0;
+  transition: opacity 120ms;
+}
+
+.check:hover:not(:disabled) .redo-mark__tick,
+.check:focus-visible .redo-mark__tick,
+.check:disabled .redo-mark__tick {
+  opacity: 1;
+}
+
 .check:hover:not(:disabled) {
-  transform: scale(1.06);
+  transform: scale(1.12);
 }
 
 .check:active:not(:disabled),
