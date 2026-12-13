@@ -1,14 +1,16 @@
-import { useMemo } from 'preact/hooks';
+import { useMemo, useState } from 'preact/hooks';
 import { usePreview } from '../app/hooks';
 import type { AppState } from '../app/store';
 import { formatLongDate } from '../domain/dates';
 import { EmptyState, Icon } from './components';
 import { DayPlanView, type DoneEntry } from './DayPlanView';
+import { QuickAddDialog } from './QuickAddDialog';
 
 export function TodayView({ state }: { state: AppState }) {
   // Der heutige Plan ist in beiden Vorschaumodi identisch.
   const [plan] = usePreview(state, state.data.settings.assumeCompletion);
   const { data, today } = state;
+  const [quickAdd, setQuickAdd] = useState(false);
   const budgetMissing = data.budget.weekly.every((minutes) => minutes === 0);
   // Heute tatsächlich erledigt (ohne Weggeklicktes), in Erledigungsreihenfolge.
   const doneToday = useMemo((): DoneEntry[] => {
@@ -35,7 +37,13 @@ export function TodayView({ state }: { state: AppState }) {
       <header class="view__header">
         <h1>Heute</h1>
         <p class="view__sub">{formatLongDate(today)}</p>
+        <button type="button" class="button button--primary" onClick={() => setQuickAdd(true)}>
+          <Icon name="plus" /> Schnell erfassen
+        </button>
       </header>
+      {quickAdd && (
+        <QuickAddDialog areas={data.areas} today={today} onClose={() => setQuickAdd(false)} />
+      )}
 
       {data.tasks.length === 0 ? (
         <EmptyState
