@@ -121,7 +121,13 @@ Zusätzlich vorhandene Repository-Anweisungen und bestehende Projektkonventionen
 6. Produktionsbuild und Offline-Neustart prüfen. Android-Verhalten soweit möglich testen; nicht ausgeführte Geräteprüfungen ausdrücklich nennen.
 7. Bedienung und Start-, Build- und Testbefehle dokumentieren. Platzhalter oder bekannte Einschränkungen offen nennen.
 8. Keine Veröffentlichung und kein Push ohne separaten Auftrag. Die GitHub-Pages-Bereitstellung vorbereiten und dokumentieren; eine vorhandene Veröffentlichung nicht unbeauftragt auslösen.
-   Ausnahme GitHub-Issues (`.github/workflows/claude.yml`): Ein Ticket mit Label `claude` oder `@claude` ist der Auftrag, die Änderung auf einem eigenen Branch zu committen, zu pushen und einen Pull Request zu öffnen. Niemals direkt auf `main` pushen und nicht selbst mergen – das Mergen (und damit die Veröffentlichung) entscheidet der Nutzer.
+   Ausnahme GitHub-Issues (`.github/workflows/claude.yml`): Ein Ticket mit Label `claude` oder `@claude` ist der Auftrag, die Änderung auf einem eigenen Branch zu committen, zu pushen, selbst den Pull Request anzulegen und Auto-Merge einzuschalten:
+   - Vor dem Commit `npm run typecheck`, `npm run lint`, `npm test` und `npm run build`. Nicht grün → nicht committen, sondern im Issue sagen, was fehlt.
+   - Nur Fertiges committen. Rückfragen, offene Produktentscheidungen und Vorschläge gehören als Kommentar ins Issue, nicht als Commit (ein Commit wird nach grüner CI automatisch veröffentlicht).
+   - `gh pr create --base main --title "<Titel des Issues>" --body "Closes #<Nummer> …"` (Text: was sich für den Nutzer ändert, was auf dem Handy von Hand zu prüfen ist, am Ende „🤖 Generated with [Claude Code](https://claude.com/claude-code)“), danach `gh pr merge <Nummer> --auto --squash --delete-branch`.
+   - Gibt es für den Branch schon einen offenen Pull Request (`gh pr list --head <Branch>`), nur weitere Commits pushen.
+   - Niemals direkt auf `main` pushen und nie ohne `--auto` mergen. GitHub mergt erst, wenn die CI (`.github/workflows/ci.yml`) grün ist; der Merge veröffentlicht.
+   - Im Abschlusskommentar im Issue kurz sagen, was sich ändert, was von Hand zu prüfen ist, und den Link zum Pull Request nennen.
 
 ## Fertig bedeutet
 
