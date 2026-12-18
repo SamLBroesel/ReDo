@@ -259,6 +259,34 @@ function Item(props: ItemProps) {
 const itemLabel = (item: PlannedItem) =>
   item.kind === 'task' ? item.task.name : item.package.name;
 
+const NO_AREA = '__none';
+
+interface Filter {
+  /** '' = alle Bereiche, NO_AREA = ohne Bereich, sonst Bereichs-ID. */
+  area: string;
+  /** Kleingeschriebener, getrimmter Suchtext. */
+  text: string;
+}
+
+/** Filtert eine Einheit; bei Paketen bleiben nur passende Aufgaben stehen. */
+function applyFilter(
+  item: PlannedItem,
+  filter: Filter,
+  areaNames: ReadonlyMap<string, string>,
+): PlannedItem | null {
+  const taskMatches = (task: Task, extraText = '') => {
+    if (filter.area === NO_AREA ? task.areaId : filter.area && task.areaId !== filter.area) {
+      return false;
+    }
+    if (!filter.text) return true;
+    const area = task.areaId ? (areaNames.get(task.areaId) ?? '') : '';
+    return `${task.name} ${area} ${extraText}`.toLowerCase().includes(filter.text);
+  };
+  if (item.kind === 'task') return taskMatches(item.task) ? item : null;
+  const members = item.members.filter((task) => taskMatches(task, item.package.name));
+  return members.length > 0 ? { ...item, members } : null;
+}
+
 interface DayPlanViewProps {
   plan: DayPlan;
   today: IsoDate;
@@ -296,22 +324,52 @@ export function DayPlanView({
           .map((id) => plan.budgeted.find((item) => item.id === id))
           .filter((item): item is PlannedItem => item !== undefined)
       : plan.budgeted;
-  const move = (index: number, delta: number) => {
+  const move = (id: string, delta: number) => {
     const ids = budgeted.map((item) => item.id);
-    const [moved] = ids.splice(index, 1);
-    if (moved === undefined) return;
-    ids.splice(index + delta, 0, moved);
+    const index = ids.indexOf(id);
+    if (index < 0 || index + delta < 0 || index + delta >= ids.length) return;
+    ids.splice(index, 1);
+    ids.splice(index + delta, 0, id);
     setOrder({ key: planKey, ids });
+  };
+
+  // Filter nach Bereich und Suchtext – wirkt nur auf die Anzeige, nicht auf Planung und Budget.
+  const [areaFilter, setAreaFilter] = useState('');
+  const [search, setSearch] = useState('');
+  const filter: Filter = { area: areaFilter, text: search.trim().toLowerCase() };
+  const filtering = filter.area !== '' || filter.text !== '';
+  const keep = (items: readonly PlannedItem[]) =>
+    filtering
+      ? items.flatMap((item) => {
+          const kept = applyFilter(item, filter, areaNames);
+          return kept ? [kept] : [];
+        })
+      : items;
+  const shownBudgeted = keep(budgeted);
+  const shownOneTime = keep(plan.oneTime);
+  const shownFurther = keep(plan.furtherDue);
+  const doneMatches = (entry: DoneEntry) => {
+    if (!filtering) return true;
+    if (
+      filter.area === NO_AREA
+        ? entry.areaName
+        : filter.area && entry.areaName !== areaNames.get(filter.area)
+    ) {
+      return false;
+    }
+    return `${entry.completion.taskName} ${entry.areaName ?? ''} ${entry.packageName ?? ''}`
+      .toLowerCase()
+      .includes(filter.text);
   };
 
   const { budget } = plan;
   const nothingDue =
     plan.budgeted.length === 0 && plan.oneTime.length === 0 && plan.furtherDue.length === 0;
   const doneBudgeted = isToday
-    ? doneToday.filter((entry) => entry.completion.countsTowardBudget)
+    ? doneToday.filter((entry) => entry.completion.countsTowardBudget && doneMatches(entry))
     : [];
   const doneExtra = isToday
-    ? doneToday.filter((entry) => !entry.completion.countsTowardBudget)
+    ? doneToday.filter((entry) => !entry.completion.countsTowardBudget && doneMatches(entry))
     : [];
   const anyDone = doneBudgeted.length + doneExtra.length > 0;
 
@@ -353,6 +411,59 @@ export function DayPlanView({
         </p>
       )}
 
+      {!nothingDue && (
+        <div class="filter-bar" role="search">
+          {areas.length > 0 && (
+            <label class="field">
+              <span class="field__label">Bereich</span>
+              <select
+                value={areaFilter}
+                onChange={(event) => setAreaFilter((event.target as HTMLSelectElement).value)}
+              >
+                <option value="">Alle Bereiche</option>
+                {areas.map((area) => (
+                  <option key={area.id} value={area.id}>
+                    {area.name}
+                  </option>
+                ))}
+                <option value={NO_AREA}>Ohne Bereich</option>
+              </select>
+            </label>
+          )}
+          <label class="field field--grow">
+            <span class="field__label">Suche</span>
+            <input
+              type="text"
+              value={search}
+              placeholder="Aufgabe suchen …"
+              autocomplete="off"
+              onInput={(event) => setSearch((event.target as HTMLInputElement).value)}
+            />
+          </label>
+          {filtering && (
+            <button
+              type="button"
+              class="button button--small button--ghost"
+              onClick={() => {
+                setAreaFilter('');
+                setSearch('');
+              }}
+            >
+              Filter zurücksetzen
+            </button>
+          )}
+        </div>
+      )}
+
+      {filtering &&
+        !nothingDue &&
+        shownBudgeted.length +
+          shownOneTime.length +
+          shownFurther.length +
+          doneBudgeted.length +
+          doneExtra.length ===
+          0 && <p class="day-plan__empty">Keine Aufgabe passt zum Filter.</p>}
+
       {nothingDue && !anyDone && (
         <p class="day-plan__empty">
           {isToday
@@ -361,61 +472,63 @@ export function DayPlanView({
         </p>
       )}
 
-      {(!nothingDue || doneBudgeted.length > 0) && (
-        <section class="section">
-          <header class="section__header">
-            <h2>Im Zeitbudget</h2>
-            <span class="section__sum">{minutesLabel(plan.budgetedMinutes)}</span>
-            {allowReorder && plan.budgeted.length > 1 && (
-              <button
-                type="button"
-                class="button button--small button--ghost"
-                aria-pressed={reordering}
-                onClick={() => setReordering(!reordering)}
-              >
-                {reordering ? 'Fertig' : 'Reihenfolge ändern'}
-              </button>
+      {(!nothingDue || doneBudgeted.length > 0) &&
+        (!filtering || shownBudgeted.length + doneBudgeted.length > 0) && (
+          <section class="section">
+            <header class="section__header">
+              <h2>Im Zeitbudget</h2>
+              <span class="section__sum">{minutesLabel(plan.budgetedMinutes)}</span>
+              {allowReorder && plan.budgeted.length > 1 && (
+                <button
+                  type="button"
+                  class="button button--small button--ghost"
+                  aria-pressed={reordering}
+                  onClick={() => setReordering(!reordering)}
+                >
+                  {reordering ? 'Fertig' : 'Reihenfolge ändern'}
+                </button>
+              )}
+            </header>
+            {plan.budgeted.length === 0 && !filtering && (
+              <p class="section__empty">
+                {plan.furtherDue.length === 0 && doneBudgeted.length > 0
+                  ? 'Alles im Zeitbudget erledigt. Gut gemacht!'
+                  : budget.available === 0
+                    ? 'Kein freies Zeitbudget mehr.'
+                    : 'Keine fällige Aufgabe passt in das freie Zeitbudget.'}
+              </p>
             )}
-          </header>
-          {plan.budgeted.length === 0 && (
-            <p class="section__empty">
-              {plan.furtherDue.length === 0 && doneBudgeted.length > 0
-                ? 'Alles im Zeitbudget erledigt. Gut gemacht!'
-                : budget.available === 0
-                  ? 'Kein freies Zeitbudget mehr.'
-                  : 'Keine fällige Aufgabe passt in das freie Zeitbudget.'}
-            </p>
-          )}
-          {plan.budgeted.length + doneBudgeted.length > 0 && (
-            <ul class="task-list">
-              {budgeted.map((item, index) => (
-                <Item
-                  key={item.id}
-                  item={item}
-                  day={plan.day}
-                  isToday={isToday}
-                  areaName={areaName}
-                  pullable={isToday && item.pulled === true}
-                  reorder={
-                    allowReorder && reordering
-                      ? {
-                          label: itemLabel(item),
-                          onUp: index > 0 ? () => move(index, -1) : undefined,
-                          onDown: index < budgeted.length - 1 ? () => move(index, 1) : undefined,
-                        }
-                      : undefined
-                  }
-                />
-              ))}
-              {doneBudgeted.map((entry) => (
-                <DoneItem key={entry.completion.id} entry={entry} />
-              ))}
-            </ul>
-          )}
-        </section>
-      )}
+            {shownBudgeted.length + doneBudgeted.length > 0 && (
+              <ul class="task-list">
+                {shownBudgeted.map((item, index) => (
+                  <Item
+                    key={item.id}
+                    item={item}
+                    day={plan.day}
+                    isToday={isToday}
+                    areaName={areaName}
+                    pullable={isToday && item.pulled === true}
+                    reorder={
+                      allowReorder && reordering
+                        ? {
+                            label: itemLabel(item),
+                            onUp: index > 0 ? () => move(item.id, -1) : undefined,
+                            onDown:
+                              index < shownBudgeted.length - 1 ? () => move(item.id, 1) : undefined,
+                          }
+                        : undefined
+                    }
+                  />
+                ))}
+                {doneBudgeted.map((entry) => (
+                  <DoneItem key={entry.completion.id} entry={entry} />
+                ))}
+              </ul>
+            )}
+          </section>
+        )}
 
-      {plan.oneTime.length + doneExtra.length > 0 && (
+      {shownOneTime.length + doneExtra.length > 0 && (
         <section class="section">
           <header class="section__header">
             <h2>Einmalige Aufgaben – zusätzlich</h2>
@@ -423,7 +536,7 @@ export function DayPlanView({
           </header>
           <p class="section__note">Zählen nicht zum Zeitbudget.</p>
           <ul class="task-list">
-            {plan.oneTime.map((item) => (
+            {shownOneTime.map((item) => (
               <Item
                 key={item.id}
                 item={item}
@@ -439,14 +552,14 @@ export function DayPlanView({
         </section>
       )}
 
-      {plan.furtherDue.length > 0 && (
-        <details class="section further">
+      {shownFurther.length > 0 && (
+        <details class="section further" open={filtering || undefined}>
           <summary class="section__header further__summary">
             <Icon name="chevron" size={18} />
             <h2>Weitere fällige Aufgaben</h2>
             <span class="section__sum">
-              {plan.furtherDue.length} ·{' '}
-              {durationText(plan.furtherDue.reduce((sum, item) => sum + item.durationMinutes, 0))}
+              {shownFurther.length} ·{' '}
+              {durationText(shownFurther.reduce((sum, item) => sum + item.durationMinutes, 0))}
             </span>
           </summary>
           <p class="section__note">
@@ -456,7 +569,7 @@ export function DayPlanView({
               ' Mit dem Pfeil nach oben ziehst du eine Aufgabe vor; sie kommt vor die automatische Auswahl.'}
           </p>
           <ul class="task-list">
-            {plan.furtherDue.map((item) => (
+            {shownFurther.map((item) => (
               <Item
                 key={item.id}
                 item={item}
