@@ -1750,3 +1750,15 @@ select:focus-visible {
 .package-form__add {
   align-self: flex-start;
 }
+
+.filter-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 10px 12px;
+  margin: 0 0 12px;
+}
+
+.filter-bar .field {
+  min-width: 140px;
+}
