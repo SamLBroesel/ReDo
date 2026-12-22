@@ -773,7 +773,7 @@ export function removeBudgetException(data: AppData, day: IsoDate): OperationRes
 
 /** Entfernt ein Vorkommen von `unit` aus den heutigen Vorziehungen; `null` = nichts zu ändern. */
 function withoutPull(settings: Settings, unit: string, today: IsoDate): Settings | null {
-  const ids = pulledIdsFor(settings, today);
+  const ids = pulledIdsFor(settings);
   const index = ids.lastIndexOf(unit);
   if (index < 0) return null;
   ids.splice(index, 1);
@@ -790,7 +790,7 @@ export function pullForward(data: AppData, unit: string, today: IsoDate): Operat
     data.tasks.some((task) => task.id === unit && task.packageId === null) ||
     data.packages.some((workPackage) => workPackage.id === unit);
   if (!exists) throw new DomainError('Die Aufgabe existiert nicht mehr.');
-  const ids = [...pulledIdsFor(data.settings, today), unit];
+  const ids = [...pulledIdsFor(data.settings), unit];
   return result(data, { settings: { ...data.settings, pulledForward: { day: today, ids } } });
 }
 

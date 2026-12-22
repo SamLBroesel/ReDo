@@ -243,7 +243,7 @@ Umsetzungsdetails stehen in IMPLEMENTIERUNGSANNAHMEN.md (A34–A35).
 
 - **Reihenfolge:** Vorgezogenes steht vor den automatisch ausgewählten Einheiten, in der Reihenfolge des Vorziehens.
 - **Budget:** Vorgezogenes belegt Zeitbudget. Die automatische Auswahl nach §6 füllt anschließend nur die verbleibende Restzeit auf. Dadurch verdrängte Aufgaben stehen unter „Weitere fällige Aufgaben“. Beispiel: 60 Minuten Budget, automatisch A (30) und B (25); C (40) vorgezogen → C, danach eine passende kürzere Aufgabe; A und B rutschen nach unten.
-- **Dauer:** Gilt für den heutigen Tag und bleibt nach einem Neustart erhalten; am nächsten Tag gilt wieder die automatische Auswahl.
+- **Dauer (geändert per Ticket #11):** Vorgezogenes bleibt nach Neustart und über Tageswechsel erhalten, bis es erledigt, weggeklickt oder manuell wieder zurückgelegt wird. Es steht also auch morgen noch im geplanten Teil.
 - **Vorschau:** Mit Erledigungsannahme gilt Vorgezogenes wie Eingeplantes als heute erledigt (§7).
 - **Abgrenzung:** Das ist weder ein Vorziehen künftiger Termine (§10 – zukünftige Aufgaben werden weiterhin nicht automatisch vorgezogen) noch eine Prioritätsänderung oder die persönliche Reihenfolge nach §8.
 
