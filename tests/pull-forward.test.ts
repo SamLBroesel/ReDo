@@ -52,12 +52,11 @@ describe('Aufgaben vorziehen', () => {
     expect(plan.freeMinutes).toBe(0);
   });
 
-  it('gilt nur für den Tag, an dem vorgezogen wurde', () => {
+  it('bleibt über Tageswechsel bestehen, bis erledigt oder zurückgelegt', () => {
     const data = pullForward(sample(), 'C', TUESDAY).data;
-    expect(planToday(data, WEDNESDAY).budgeted.map(itemName)).toEqual(['A', 'B']);
-    // Neues Vorziehen an einem neuen Tag verwirft das alte
+    expect(planToday(data, WEDNESDAY).budgeted.map(itemName)).toEqual(['C', 'D']);
     const next = pullForward(data, 'D', WEDNESDAY).data;
-    expect(next.settings.pulledForward).toEqual({ day: WEDNESDAY, ids: ['D'] });
+    expect(next.settings.pulledForward).toEqual({ day: WEDNESDAY, ids: ['C', 'D'] });
   });
 
   it('Zurücklegen stellt die automatische Auswahl wieder her', () => {

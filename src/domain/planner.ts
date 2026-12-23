@@ -285,6 +285,7 @@ function simulateCompletion(
 export function buildPreview(input: PreviewInput): DayPlan[] {
   const { data, today, assumeCompletion } = input;
   const simulated = new Map<string, UnitState>();
+  const pulled = pulledIdsFor(data.settings);
 
   return dayRange(today, input.days ?? PREVIEW_DAYS).map((day) => {
     const plan = planDay({
@@ -294,24 +295,27 @@ export function buildPreview(input: PreviewInput): DayPlan[] {
       budgetMinutes: budgetForDay(data.budget, day),
       consumedMinutes: day === today ? consumedMinutes(data.completions, day) : 0,
       states: assumeCompletion ? simulated : undefined,
-      pulled: pulledIdsFor(data.settings, day),
+      pulled: [...pulled],
     });
     if (assumeCompletion) {
       for (const item of [...plan.budgeted, ...plan.oneTime]) {
         simulateCompletion(item, day, data.tasks, simulated);
+        // Simuliert erledigtes Vorgezogenes ist verbraucht (wie bei echter Erledigung).
+        const index = pulled.lastIndexOf(unitId(item));
+        if (index >= 0) pulled.splice(index, 1);
       }
     }
     return plan;
   });
 }
 
-/** Für `day` vorgezogene Einheiten; ältere Tage verfallen automatisch. */
-export function pulledIdsFor(
-  settings: Pick<Settings, 'pulledForward'> | undefined,
-  day: IsoDate,
-): string[] {
-  const pulled = settings?.pulledForward;
-  return pulled && pulled.day === day ? [...pulled.ids] : [];
+/**
+ * Manuell vorgezogene Einheiten. Sie bleiben bestehen, bis sie erledigt,
+ * weggeklickt oder zurückgelegt werden – auch über Tageswechsel hinweg.
+ * `pulledForward.day` ist nur der Tag der letzten Änderung.
+ */
+export function pulledIdsFor(settings: Pick<Settings, 'pulledForward'> | undefined): string[] {
+  return settings?.pulledForward ? [...settings.pulledForward.ids] : [];
 }
 
 /** Plan für heute – in beiden Vorschaumodi identisch. */
