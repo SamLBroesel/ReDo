@@ -313,24 +313,40 @@ export function DayPlanView({
   const areaNames = useMemo(() => new Map(areas.map((area) => [area.id, area.name])), [areas]);
   const areaName = (task: Task) => (task.areaId ? (areaNames.get(task.areaId) ?? null) : null);
 
-  // Persönliche Reihenfolge: nur für die aktuelle Ansicht, nicht gespeichert.
-  // Ändert sich die automatische Auswahl, gilt wieder die berechnete Reihenfolge.
-  const planKey = plan.day + '|' + plan.budgeted.map((item) => item.id).join(',');
-  const [order, setOrder] = useState<{ key: string; ids: string[] } | null>(null);
+  // Persönliche Reihenfolge je Tag, lokal im Browser gemerkt (nicht synchronisiert).
+  // Sie bleibt bei Neuberechnung, Abgleich und Ansichtswechsel erhalten: bekannte Aufgaben
+  // behalten ihre Position, neu hinzugekommene folgen in berechneter Reihenfolge.
+  const orderKey = 'redo.order.' + plan.day;
+  const [savedIds, setSavedIds] = useState<string[]>(() => {
+    try {
+      const raw = JSON.parse(localStorage.getItem(orderKey) ?? '[]');
+      return Array.isArray(raw) ? raw.filter((id): id is string => typeof id === 'string') : [];
+    } catch {
+      return [];
+    }
+  });
   const [reordering, setReordering] = useState(false);
-  const budgeted =
-    order && order.key === planKey
-      ? order.ids
-          .map((id) => plan.budgeted.find((item) => item.id === id))
-          .filter((item): item is PlannedItem => item !== undefined)
-      : plan.budgeted;
+  const budgeted = useMemo(() => {
+    const byId = new Map(plan.budgeted.map((item) => [item.id, item]));
+    const known = savedIds.flatMap((id) => {
+      const item = byId.get(id);
+      return item ? [item] : [];
+    });
+    const knownIds = new Set(known.map((item) => item.id));
+    return [...known, ...plan.budgeted.filter((item) => !knownIds.has(item.id))];
+  }, [plan.budgeted, savedIds]);
   const move = (id: string, delta: number) => {
     const ids = budgeted.map((item) => item.id);
     const index = ids.indexOf(id);
     if (index < 0 || index + delta < 0 || index + delta >= ids.length) return;
     ids.splice(index, 1);
     ids.splice(index + delta, 0, id);
-    setOrder({ key: planKey, ids });
+    setSavedIds(ids);
+    try {
+      localStorage.setItem(orderKey, JSON.stringify(ids));
+    } catch {
+      // Ohne localStorage gilt die Reihenfolge nur für diese Ansicht.
+    }
   };
 
   // Filter nach Bereich und Suchtext – wirkt nur auf die Anzeige, nicht auf Planung und Budget.
