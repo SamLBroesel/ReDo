@@ -1,5 +1,5 @@
 import { budgetForDay } from './budget';
-import { addDays, dayRange } from './dates';
+import { addDays, dayRange, weekdayOf } from './dates';
 import type { BudgetSettings, Completion, IsoDate, Recurrence, Task, WorkPackage } from './types';
 
 export interface DayStatistic {
@@ -68,6 +68,54 @@ export function chartDays(
     return {
       day,
       count: stat?.count ?? 0,
+      minutes,
+      target,
+      reached: minutes > 0 && minutes >= target,
+    };
+  });
+}
+
+export interface ChartWeek {
+  /** Montag der Kalenderwoche. */
+  start: IsoDate;
+  /** Sonntag der Kalenderwoche. */
+  end: IsoDate;
+  count: number;
+  minutes: number;
+  /** Wochensollzeit: Summe der Tagesbudgets Montag–Sonntag. */
+  target: number;
+  reached: boolean;
+}
+
+/**
+ * Werte für das Wochen-Diagramm: die letzten `weeks` Kalenderwochen (Montag–Sonntag)
+ * bis einschließlich der Woche von `today`, älteste zuerst. Die laufende Woche
+ * ist noch nicht abgeschlossen, ihre Sollzeit gilt für die ganze Woche.
+ */
+export function chartWeeks(
+  completions: readonly Completion[],
+  budget: BudgetSettings,
+  today: IsoDate,
+  weeks: number,
+): ChartWeek[] {
+  const byDay = new Map(dailyStatistics(completions).map((stat) => [stat.day, stat]));
+  const currentMonday = addDays(today, -(weekdayOf(today) - 1));
+  return Array.from({ length: weeks }, (_, index) => {
+    const start = addDays(currentMonday, -7 * (weeks - 1 - index));
+    const days = dayRange(start, 7);
+    let count = 0;
+    let minutes = 0;
+    let target = 0;
+    for (const day of days) {
+      const stat = byDay.get(day);
+      count += stat?.count ?? 0;
+      minutes += stat?.minutes ?? 0;
+      target += budgetForDay(budget, day);
+    }
+    return {
+      start,
+      end: days[6]!,
+      count,
       minutes,
       target,
       reached: minutes > 0 && minutes >= target,

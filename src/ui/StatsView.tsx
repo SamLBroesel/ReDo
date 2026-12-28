@@ -1,11 +1,27 @@
 import { useMemo, useState } from 'preact/hooks';
 import type { AppState } from '../app/store';
-import { formatLongDate, formatRelativeDay, weekdayOf, weekdayShort } from '../domain/dates';
-import { chartDays, rollingAverage, weeklyDemand, type ChartDay } from '../domain/statistics';
+import {
+  formatLongDate,
+  formatShortDate,
+  formatRelativeDay,
+  weekdayOf,
+  weekdayShort,
+} from '../domain/dates';
+import {
+  chartDays,
+  chartWeeks,
+  rollingAverage,
+  weeklyDemand,
+  type ChartDay,
+  type ChartWeek,
+} from '../domain/statistics';
 import { EmptyState, Icon } from './components';
 import { countLabel, minutesLabel } from './format';
 
 const CHART_DAYS = 14;
+const CHART_WEEKS = 8;
+
+type StatsTab = 'days' | 'weeks';
 
 function dayTitle(day: string, today: string): string {
   const relative = formatRelativeDay(day, today);
@@ -14,11 +30,50 @@ function dayTitle(day: string, today: string): string {
     : formatLongDate(day);
 }
 
-function barLabel(stat: ChartDay, today: string): string {
+/** Gemeinsame Darstellung eines Balkens (Tag oder Woche). */
+interface Bar {
+  key: string;
+  count: number;
+  minutes: number;
+  target: number;
+  reached: boolean;
+  title: string;
+  top: string;
+  bottom: string;
+}
+
+function toDayBar(stat: ChartDay, today: string): Bar {
+  return {
+    key: stat.day,
+    count: stat.count,
+    minutes: stat.minutes,
+    target: stat.target,
+    reached: stat.reached,
+    title: dayTitle(stat.day, today),
+    top: weekdayShort(weekdayOf(stat.day)),
+    bottom: `${Number(stat.day.slice(8))}.`,
+  };
+}
+
+function toWeekBar(stat: ChartWeek, today: string): Bar {
+  const current = today >= stat.start && today <= stat.end;
+  return {
+    key: stat.start,
+    count: stat.count,
+    minutes: stat.minutes,
+    target: stat.target,
+    reached: stat.reached,
+    title: `${formatShortDate(stat.start)} – ${formatShortDate(stat.end)}${current ? ' (laufende Woche)' : ''}`,
+    top: 'ab',
+    bottom: `${Number(stat.start.slice(8))}.${Number(stat.start.slice(5, 7))}.`,
+  };
+}
+
+function barLabel(bar: Bar): string {
   return (
-    `${dayTitle(stat.day, today)}: ${minutesLabel(stat.minutes)} erledigt, ` +
-    `Sollzeit ${minutesLabel(stat.target)}` +
-    (stat.reached ? ', Sollzeit erreicht' : '')
+    `${bar.title}: ${minutesLabel(bar.minutes)} erledigt, ` +
+    `Sollzeit ${minutesLabel(bar.target)}` +
+    (bar.reached ? ', Sollzeit erreicht' : '')
   );
 }
 
@@ -33,31 +88,41 @@ function niceMax(value: number): number {
  * Balkendiagramm der letzten 14 Tage: X-Achse Tage, Y-Achse Gesamtzeit.
  * Balken, die die Sollzeit (Tagesbudget) erreichen oder überschreiten, sind grün und tragen zusätzlich ein Häkchen.
  */
-function StatsChart({ days, today }: { days: ChartDay[]; today: string }) {
-  const [selected, setSelected] = useState(today);
-  const max = niceMax(Math.max(...days.map((stat) => Math.max(stat.minutes, stat.target))));
+function StatsChart({
+  bars,
+  initial,
+  label,
+  groupLabel,
+}: {
+  bars: Bar[];
+  initial: string;
+  label: string;
+  groupLabel: string;
+}) {
+  const [selected, setSelected] = useState(initial);
+  const max = niceMax(Math.max(...bars.map((stat) => Math.max(stat.minutes, stat.target))));
   const percent = (minutes: number) => `${(minutes / max) * 100}%`;
-  const current = days.find((stat) => stat.day === selected) ?? days[days.length - 1];
+  const current = bars.find((stat) => stat.key === selected) ?? bars[bars.length - 1];
 
   return (
-    <section class="chart" aria-label="Gesamtzeit der letzten 14 Tage">
+    <section class="chart" aria-label={label}>
       <div class="chart__plot">
         <div class="chart__axis" aria-hidden="true">
           <span>{minutesLabel(max)}</span>
           <span>{minutesLabel(max / 2)}</span>
           <span>0</span>
         </div>
-        <div class="chart__bars" role="group" aria-label="Tage">
+        <div class="chart__bars" role="group" aria-label={groupLabel}>
           <span class="chart__grid chart__grid--top" aria-hidden="true" />
           <span class="chart__grid chart__grid--mid" aria-hidden="true" />
-          {days.map((stat) => (
+          {bars.map((stat) => (
             <button
-              key={stat.day}
+              key={stat.key}
               type="button"
-              class={`chart__col${stat.day === current?.day ? ' chart__col--selected' : ''}`}
-              aria-label={barLabel(stat, today)}
-              aria-pressed={stat.day === current?.day}
-              onClick={() => setSelected(stat.day)}
+              class={`chart__col${stat.key === current?.key ? ' chart__col--selected' : ''}`}
+              aria-label={barLabel(stat)}
+              aria-pressed={stat.key === current?.key}
+              onClick={() => setSelected(stat.key)}
             >
               <span class="chart__track" aria-hidden="true">
                 {stat.minutes > 0 && (
@@ -73,8 +138,8 @@ function StatsChart({ days, today }: { days: ChartDay[]; today: string }) {
                 )}
               </span>
               <span class="chart__day" aria-hidden="true">
-                <span>{weekdayShort(weekdayOf(stat.day))}</span>
-                <span>{Number(stat.day.slice(8))}.</span>
+                <span>{stat.top}</span>
+                <span>{stat.bottom}</span>
               </span>
             </button>
           ))}
@@ -95,7 +160,7 @@ function StatsChart({ days, today }: { days: ChartDay[]; today: string }) {
 
       {current && (
         <p class={`chart__detail${current.reached ? ' chart__detail--reached' : ''}`}>
-          <strong>{dayTitle(current.day, today)}</strong>
+          <strong>{current.title}</strong>
           <span>
             {countLabel(current.count, 'Aufgabe', 'Aufgaben')} · {minutesLabel(current.minutes)} ·
             Sollzeit {minutesLabel(current.target)}
@@ -117,6 +182,13 @@ export function StatsView({ state }: { state: AppState }) {
     () => chartDays(data.completions, data.budget, today, CHART_DAYS),
     [data.completions, data.budget, today],
   );
+  const weeks = useMemo(
+    () => chartWeeks(data.completions, data.budget, today, CHART_WEEKS),
+    [data.completions, data.budget, today],
+  );
+  const dayBars = useMemo(() => days.map((stat) => toDayBar(stat, today)), [days, today]);
+  const weekBars = useMemo(() => weeks.map((stat) => toWeekBar(stat, today)), [weeks, today]);
+  const [tab, setTab] = useState<StatsTab>('days');
   const rolling = useMemo(
     () => rollingAverage(data.completions, data.budget, today, 7),
     [data.completions, data.budget, today],
@@ -129,10 +201,12 @@ export function StatsView({ state }: { state: AppState }) {
     () => data.completions.some((completion) => !completion.skipped),
     [data.completions],
   );
-  const totals = days.reduce(
+  const shown = tab === 'days' ? days : weeks;
+  const totals = shown.reduce(
     (sum, stat) => ({ count: sum.count + stat.count, minutes: sum.minutes + stat.minutes }),
     { count: 0, minutes: 0 },
   );
+  const periodLabel = tab === 'days' ? '14 Tagen' : `${CHART_WEEKS} Wochen`;
 
   return (
     <div class="view">
@@ -148,11 +222,30 @@ export function StatsView({ state }: { state: AppState }) {
         </EmptyState>
       ) : (
         <>
-          <section class="stat-summary" aria-label="Letzte 14 Tage">
+          <div class="segmented" role="tablist" aria-label="Zeitraum der Statistik">
+            {(
+              [
+                ['days', 'Tagesstatistik'],
+                ['weeks', 'Wochenstatistik'],
+              ] as const
+            ).map(([id, text]) => (
+              <button
+                key={id}
+                type="button"
+                role="tab"
+                class="segmented__tab"
+                aria-selected={tab === id}
+                onClick={() => setTab(id)}
+              >
+                {text}
+              </button>
+            ))}
+          </div>
+          <section class="stat-summary" aria-label={`Letzte ${periodLabel}`}>
             <div>
               <span class="stat-summary__value">{totals.count}</span>
               <span class="stat-summary__label">
-                {totals.count === 1 ? 'Aufgabe' : 'Aufgaben'} in 14 Tagen
+                {totals.count === 1 ? 'Aufgabe' : 'Aufgaben'} in {periodLabel}
               </span>
             </div>
             <div>
@@ -160,7 +253,23 @@ export function StatsView({ state }: { state: AppState }) {
               <span class="stat-summary__label">geschätzte Minuten</span>
             </div>
           </section>
-          <StatsChart days={days} today={today} />
+          {tab === 'days' ? (
+            <StatsChart
+              key="days"
+              bars={dayBars}
+              initial={today}
+              label="Gesamtzeit der letzten 14 Tage"
+              groupLabel="Tage"
+            />
+          ) : (
+            <StatsChart
+              key="weeks"
+              bars={weekBars}
+              initial={weekBars[weekBars.length - 1]?.key ?? today}
+              label={`Gesamtzeit der letzten ${CHART_WEEKS} Wochen`}
+              groupLabel="Wochen"
+            />
+          )}
           <section class="stat-summary" aria-label="Gleitender Durchschnitt der letzten 7 Tage">
             <div>
               <span class="stat-summary__value">{minutesLabel(Math.round(rolling.average))}</span>
@@ -219,10 +328,11 @@ export function StatsView({ state }: { state: AppState }) {
           </p>
           <p class="section__note">
             Gesamtzeit = beim Abhaken hinterlegte Schätzungen aller erledigten Aufgaben, auch
-            einmaliger ohne Zeitbudget. Sollzeit = Tagesbudget laut aktuellem Wochenprofil und
-            Tagesausnahmen. Tippe auf einen Balken für Details. Der Wochenbedarf rechnet jede
-            wiederkehrende Aufgabe und jedes Paket auf eine Woche um (z. B. alle 6 Monate ≈ 1/26 der
-            Dauer pro Woche); einmalige Aufgaben zählen nicht.
+            einmaliger ohne Zeitbudget. Sollzeit = Tages- bzw. Wochenbudget (Summe Montag–Sonntag)
+            laut aktuellem Wochenprofil und Tagesausnahmen. Die Wochenstatistik zeigt Kalenderwochen
+            (Montag–Sonntag), die letzte ist die laufende. Tippe auf einen Balken für Details. Der
+            Wochenbedarf rechnet jede wiederkehrende Aufgabe und jedes Paket auf eine Woche um (z.
+            B. alle 6 Monate ≈ 1/26 der Dauer pro Woche); einmalige Aufgaben zählen nicht.
           </p>
         </>
       )}
