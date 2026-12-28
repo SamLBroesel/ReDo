@@ -93,14 +93,17 @@ function StatsChart({
   initial,
   label,
   groupLabel,
+  needed,
 }: {
   bars: Bar[];
   initial: string;
   label: string;
   groupLabel: string;
+  /** Theoretisch nötige Zeit je Balken (Wochenbedarf bzw. Tagesschnitt); 0 = keine Linie. */
+  needed: number;
 }) {
   const [selected, setSelected] = useState(initial);
-  const max = niceMax(Math.max(...bars.map((stat) => Math.max(stat.minutes, stat.target))));
+  const max = niceMax(Math.max(...bars.map((stat) => Math.max(stat.minutes, stat.target, needed))));
   const percent = (minutes: number) => `${(minutes / max) * 100}%`;
   const current = bars.find((stat) => stat.key === selected) ?? bars[bars.length - 1];
 
@@ -136,6 +139,9 @@ function StatsChart({
                 {stat.target > 0 && (
                   <span class="chart__target" style={{ bottom: percent(stat.target) }} />
                 )}
+                {needed > 0 && (
+                  <span class="chart__needed" style={{ bottom: percent(needed) }} />
+                )}
               </span>
               <span class="chart__day" aria-hidden="true">
                 <span>{stat.top}</span>
@@ -156,6 +162,12 @@ function StatsChart({
         <li>
           <span class="chart__swatch chart__swatch--target" /> Sollzeit
         </li>
+        {needed > 0 && (
+          <li>
+            <span class="chart__swatch chart__swatch--needed" /> theoretisch nötig (
+            {minutesLabel(Math.round(needed))})
+          </li>
+        )}
       </ul>
 
       {current && (
@@ -260,6 +272,7 @@ export function StatsView({ state }: { state: AppState }) {
               initial={today}
               label="Gesamtzeit der letzten 14 Tage"
               groupLabel="Tage"
+              needed={demand.minutesPerWeek / 7}
             />
           ) : (
             <StatsChart
@@ -268,6 +281,7 @@ export function StatsView({ state }: { state: AppState }) {
               initial={weekBars[weekBars.length - 1]?.key ?? today}
               label={`Gesamtzeit der letzten ${CHART_WEEKS} Wochen`}
               groupLabel="Wochen"
+              needed={demand.minutesPerWeek}
             />
           )}
           <section class="stat-summary" aria-label="Gleitender Durchschnitt der letzten 7 Tage">
@@ -330,7 +344,8 @@ export function StatsView({ state }: { state: AppState }) {
             Gesamtzeit = beim Abhaken hinterlegte Schätzungen aller erledigten Aufgaben, auch
             einmaliger ohne Zeitbudget. Sollzeit = Tages- bzw. Wochenbudget (Summe Montag–Sonntag)
             laut aktuellem Wochenprofil und Tagesausnahmen. Die Wochenstatistik zeigt Kalenderwochen
-            (Montag–Sonntag), die letzte ist die laufende. Tippe auf einen Balken für Details. Der
+            (Montag–Sonntag), die letzte ist die laufende. Tippe auf einen Balken für Details. Die
+            Linie „theoretisch nötig“ zeigt diesen Wochenbedarf (im Tagesdiagramm als Tagesschnitt). Der
             Wochenbedarf rechnet jede wiederkehrende Aufgabe und jedes Paket auf eine Woche um (z.
             B. alle 6 Monate ≈ 1/26 der Dauer pro Woche); einmalige Aufgaben zählen nicht.
           </p>
