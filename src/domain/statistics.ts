@@ -1,6 +1,6 @@
 import { budgetForDay } from './budget';
 import { addDays, dayRange } from './dates';
-import type { BudgetSettings, Completion, IsoDate } from './types';
+import type { BudgetSettings, Completion, IsoDate, Recurrence, Task, WorkPackage } from './types';
 
 export interface DayStatistic {
   day: IsoDate;
@@ -73,4 +73,93 @@ export function chartDays(
       reached: minutes > 0 && minutes >= target,
     };
   });
+}
+
+export interface RollingAverage {
+  /** Anzahl Tage im Fenster (normal 7). */
+  days: number;
+  /** Durchschnitt erledigter Minuten pro Tag. */
+  average: number;
+  /** Durchschnittliche Sollzeit pro Tag im selben Fenster. */
+  targetAverage: number;
+  /** average − targetAverage; positiv = über Soll. */
+  difference: number;
+}
+
+/** Gleitender Durchschnitt der letzten `window` Tage bis einschließlich `today`. */
+export function rollingAverage(
+  completions: readonly Completion[],
+  budget: BudgetSettings,
+  today: IsoDate,
+  window = 7,
+): RollingAverage {
+  const days = chartDays(completions, budget, today, window);
+  const average = days.reduce((sum, d) => sum + d.minutes, 0) / window;
+  const targetAverage = days.reduce((sum, d) => sum + d.target, 0) / window;
+  return { days: window, average, targetAverage, difference: average - targetAverage };
+}
+
+/** Mittlere Monatslänge in Tagen (365 / 12) für die Wochenumrechnung. */
+const DAYS_PER_MONTH = 365 / 12;
+
+/** Wiederholungen pro Woche; einmalige Aufgaben ergeben 0. */
+function occurrencesPerWeek(recurrence: Recurrence): number {
+  switch (recurrence.kind) {
+    case 'once':
+      return 0;
+    case 'weekdays':
+      return recurrence.days.length;
+    case 'interval': {
+      const unitDays =
+        recurrence.unit === 'day' ? 1 : recurrence.unit === 'week' ? 7 : DAYS_PER_MONTH;
+      return 7 / (recurrence.every * unitDays);
+    }
+  }
+}
+
+export interface WeeklyDemand {
+  /** Durchschnittlich nötige Minuten pro Woche für alle wiederkehrenden Einheiten. */
+  minutesPerWeek: number;
+  /** Verfügbare Minuten pro Woche laut Wochenprofil. */
+  budgetPerWeek: number;
+  /** budgetPerWeek − minutesPerWeek; negativ = Budget reicht im Schnitt nicht. */
+  surplus: number;
+  /** Anzahl berücksichtigter wiederkehrender Aufgaben bzw. Pakete. */
+  units: number;
+  enough: boolean;
+}
+
+/**
+ * Durchschnittlicher Wochenbedarf aller wiederkehrenden Aufgaben und Arbeitspakete
+ * (Dauer × Wiederholungen pro Woche; z. B. „alle 6 Monate“ ≈ 1/26 je Woche)
+ * im Vergleich zum Wochenprofil. Einmalige Aufgaben zählen nicht. Stapelnde
+ * Aufgaben werden wie normale gerechnet. Intervalle beginnen real erst nach
+ * der Erledigung neu – der Wert ist deshalb eine Untergrenze des Rhythmus.
+ */
+export function weeklyDemand(
+  tasks: readonly Task[],
+  packages: readonly WorkPackage[],
+  budget: BudgetSettings,
+): WeeklyDemand {
+  let minutesPerWeek = 0;
+  let units = 0;
+  for (const task of tasks) {
+    if (task.packageId !== null) continue;
+    const rate = occurrencesPerWeek(task.recurrence);
+    if (rate === 0) continue;
+    minutesPerWeek += rate * task.durationMinutes;
+    units += 1;
+  }
+  for (const pkg of packages) {
+    const rate = occurrencesPerWeek(pkg.recurrence);
+    if (rate === 0) continue;
+    const roundMinutes = tasks
+      .filter((task) => task.packageId === pkg.id)
+      .reduce((sum, task) => sum + task.durationMinutes, 0);
+    minutesPerWeek += rate * roundMinutes;
+    units += 1;
+  }
+  const budgetPerWeek = budget.weekly.reduce((sum, m) => sum + m, 0);
+  const surplus = budgetPerWeek - minutesPerWeek;
+  return { minutesPerWeek, budgetPerWeek, surplus, units, enough: surplus >= 0 };
 }
