@@ -1,7 +1,7 @@
 import { useMemo, useState } from 'preact/hooks';
 import type { AppState } from '../app/store';
 import { formatLongDate, formatRelativeDay, weekdayOf, weekdayShort } from '../domain/dates';
-import { chartDays, type ChartDay } from '../domain/statistics';
+import { chartDays, rollingAverage, weeklyDemand, type ChartDay } from '../domain/statistics';
 import { EmptyState, Icon } from './components';
 import { countLabel, minutesLabel } from './format';
 
@@ -117,6 +117,14 @@ export function StatsView({ state }: { state: AppState }) {
     () => chartDays(data.completions, data.budget, today, CHART_DAYS),
     [data.completions, data.budget, today],
   );
+  const rolling = useMemo(
+    () => rollingAverage(data.completions, data.budget, today, 7),
+    [data.completions, data.budget, today],
+  );
+  const demand = useMemo(
+    () => weeklyDemand(data.tasks, data.packages, data.budget),
+    [data.tasks, data.packages, data.budget],
+  );
   const hasAny = useMemo(
     () => data.completions.some((completion) => !completion.skipped),
     [data.completions],
@@ -153,10 +161,68 @@ export function StatsView({ state }: { state: AppState }) {
             </div>
           </section>
           <StatsChart days={days} today={today} />
+          <section class="stat-summary" aria-label="Gleitender Durchschnitt der letzten 7 Tage">
+            <div>
+              <span class="stat-summary__value">{minutesLabel(Math.round(rolling.average))}</span>
+              <span class="stat-summary__label">pro Tag im Schnitt (letzte 7 Tage)</span>
+            </div>
+            <div>
+              <span class="stat-summary__value">
+                {minutesLabel(Math.round(rolling.targetAverage))}
+              </span>
+              <span class="stat-summary__label">Soll pro Tag im Schnitt</span>
+            </div>
+          </section>
+          <p class={`chart__detail${rolling.difference >= 0 ? ' chart__detail--reached' : ''}`}>
+            {rolling.targetAverage === 0 ? (
+              <span>Kein Tagesbudget gesetzt – kein Soll-Vergleich möglich.</span>
+            ) : rolling.difference >= 0 ? (
+              <span class="chart__praise">
+                <Icon name="check" size={16} /> Über Soll:{' '}
+                {minutesLabel(Math.round(rolling.difference))} mehr pro Tag als geplant
+              </span>
+            ) : (
+              <span>
+                Unter Soll: {minutesLabel(Math.round(-rolling.difference))} weniger pro Tag als
+                geplant
+              </span>
+            )}
+          </p>
+          <section class="stat-summary" aria-label="Reicht das Wochenbudget?">
+            <div>
+              <span class="stat-summary__value">
+                {minutesLabel(Math.round(demand.minutesPerWeek))}
+              </span>
+              <span class="stat-summary__label">
+                nötig pro Woche für alle wiederkehrenden Aufgaben
+              </span>
+            </div>
+            <div>
+              <span class="stat-summary__value">{minutesLabel(demand.budgetPerWeek)}</span>
+              <span class="stat-summary__label">Wochenbudget</span>
+            </div>
+          </section>
+          <p class={`chart__detail${demand.enough ? ' chart__detail--reached' : ''}`}>
+            {demand.units === 0 ? (
+              <span>Keine wiederkehrenden Aufgaben angelegt.</span>
+            ) : demand.enough ? (
+              <span class="chart__praise">
+                <Icon name="check" size={16} /> Das Wochenbudget reicht:{' '}
+                {minutesLabel(Math.round(demand.surplus))} Puffer pro Woche
+              </span>
+            ) : (
+              <span>
+                Das Wochenbudget reicht im Schnitt nicht: es fehlen{' '}
+                {minutesLabel(Math.round(-demand.surplus))} pro Woche
+              </span>
+            )}
+          </p>
           <p class="section__note">
             Gesamtzeit = beim Abhaken hinterlegte Schätzungen aller erledigten Aufgaben, auch
             einmaliger ohne Zeitbudget. Sollzeit = Tagesbudget laut aktuellem Wochenprofil und
-            Tagesausnahmen. Tippe auf einen Balken für Details.
+            Tagesausnahmen. Tippe auf einen Balken für Details. Der Wochenbedarf rechnet jede
+            wiederkehrende Aufgabe und jedes Paket auf eine Woche um (z. B. alle 6 Monate ≈ 1/26 der
+            Dauer pro Woche); einmalige Aufgaben zählen nicht.
           </p>
         </>
       )}

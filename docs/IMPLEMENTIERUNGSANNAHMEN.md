@@ -84,3 +84,5 @@ Am 8. Dezember 2026 als für Version 1 hinnehmbar bestätigt:
 
 - Der Dropbox-Abgleich ist nur gegen eine simulierte Dropbox getestet. Anmeldung und Abgleich mit der echten Dropbox sind erst nach Einrichtung eines App-Keys prüfbar (SYNCHRONISATION.md, Einrichtung).
 - Auf einem echten Android-Gerät wurde noch nicht geprüft (Installation, Offline-Start, Datei speichern/auswählen, Touch). Geprüft wurde in Desktop-Chrome mit mobiler Bildschirmgröße und Touch-Emulation.
+
+| A53 | Wochenstatistik (Issue #16) | Unter dem Diagramm: gleitender Durchschnitt der letzten 7 Tage (erledigte Minuten/Tag) gegen den Durchschnitt der Sollzeit derselben Tage, mit Über-/Unter-Soll. Dazu der durchschnittliche Wochenbedarf aller wiederkehrenden Aufgaben und Pakete (Dauer × Wiederholungen pro Woche; Monat = 365/12 Tage, „alle 6 Monate“ ≈ 1/26 pro Woche; Paket = Summe seiner Aufgaben je Runde; einmalige Aufgaben zählen nicht) gegen die Summe des Wochenprofils (Tagesausnahmen bleiben unberücksichtigt). Intervalle beginnen real erst nach Erledigung neu, der Bedarf ist daher eine leichte Obergrenze. Noch nicht ausdrücklich bestätigt. | `rollingAverage`, `weeklyDemand`, `StatsView.tsx` |
