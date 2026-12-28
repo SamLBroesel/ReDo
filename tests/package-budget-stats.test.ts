@@ -10,7 +10,7 @@ import {
   type PackageInput,
 } from '../src/domain/operations';
 import { buildPreview, itemName, planToday } from '../src/domain/planner';
-import { chartDays } from '../src/domain/statistics';
+import { chartDays, chartWeeks } from '../src/domain/statistics';
 import type { AppData, WorkPackage } from '../src/domain/types';
 import { createBackup, parseBackup, serializeBackup } from '../src/storage/backup';
 import { normalizePackage } from '../src/storage/repository';
@@ -183,5 +183,17 @@ describe('Statistik-Diagramm', () => {
   it('ohne Erledigung ist auch Sollzeit 0 nicht erreicht', () => {
     const data = setBudgetException(makeData(), TUESDAY, 0).data;
     expect(chartDays(data.completions, data.budget, TUESDAY, 1)[0]!.reached).toBe(false);
+  });
+});
+
+describe('Wochen-Diagramm', () => {
+  it('liefert Kalenderwochen Montag–Sonntag, älteste zuerst, mit Wochensollzeit', () => {
+    const data = makeData();
+    const weeks = chartWeeks(data.completions, data.budget, TUESDAY, 3);
+    expect(weeks).toHaveLength(3);
+    expect(weeks[2]!.start <= TUESDAY && TUESDAY <= weeks[2]!.end).toBe(true);
+    expect(weeks[0]!.end < weeks[1]!.start).toBe(true);
+    const expected = data.budget.weekly.reduce((sum, m) => sum + m, 0);
+    expect(weeks[2]!.target).toBe(expected);
   });
 });

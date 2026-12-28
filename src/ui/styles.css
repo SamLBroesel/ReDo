@@ -1000,6 +1000,31 @@ select:focus-visible {
   box-shadow: 0 1px 4px rgb(16 23 40 / 15%);
 }
 
+.segmented__tab {
+  flex: 1;
+  min-height: 40px;
+  padding: 0 6px;
+  border: 0;
+  border-radius: 10px;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  font-size: 14.5px;
+  cursor: pointer;
+}
+
+.segmented__tab[aria-selected='true'] {
+  background: var(--redo-white);
+  color: var(--redo-blue);
+  font-weight: 700;
+  box-shadow: 0 1px 4px rgb(16 23 40 / 15%);
+}
+
+.segmented__tab:focus-visible {
+  box-shadow: var(--focus-ring);
+  outline: none;
+}
+
 .segmented__option input:focus-visible + span {
   box-shadow: var(--focus-ring);
 }
