@@ -1294,6 +1294,14 @@ select:focus-visible {
   pointer-events: none;
 }
 
+.chart__needed {
+  position: absolute;
+  left: 8%;
+  right: 8%;
+  border-top: 2px dotted var(--redo-cobalt, #244bff);
+  pointer-events: none;
+}
+
 .chart__day {
   display: flex;
   flex-direction: column;
@@ -1336,6 +1344,13 @@ select:focus-visible {
 .chart__swatch--target {
   height: 0;
   border-top: 2px dashed var(--redo-ink);
+  border-radius: 0;
+  background: none;
+}
+
+.chart__swatch--needed {
+  height: 0;
+  border-top: 2px dotted var(--redo-cobalt, #244bff);
   border-radius: 0;
   background: none;
 }
