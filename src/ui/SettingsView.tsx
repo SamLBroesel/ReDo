@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'preact/hooks';
 import { actions, showNotice, type AppState } from '../app/store';
+import { weeklyDemand } from '../domain/statistics';
 import { formatLongDate, weekdayName } from '../domain/dates';
 import { WEEKDAYS, type AppData } from '../domain/types';
 import { parseBackup, type BackupSummary } from '../storage/backup';
@@ -8,11 +9,15 @@ import { countLabel, minutesLabel } from './format';
 import { SyncSection } from './SyncSection';
 import { downloadBackup } from './download';
 
-function WeeklyBudget({ weekly }: { weekly: number[] }) {
+function WeeklyBudget({ weekly, data }: { weekly: number[]; data: AppData }) {
   const [values, setValues] = useState(() => weekly.map(String));
   useEffect(() => setValues(weekly.map(String)), [weekly]);
   const parsed = values.map(parseWholeNumber);
   const valid = parsed.every((value) => value !== null && value <= 1440);
+  const demand = weeklyDemand(data.tasks, data.packages, {
+    weekly: valid ? (parsed as number[]) : weekly,
+    exceptions: {},
+  });
   const changed = parsed.some((value, index) => value !== weekly[index]);
 
   const save = async (event: Event) => {
@@ -42,6 +47,30 @@ function WeeklyBudget({ weekly }: { weekly: number[] }) {
           </label>
         ))}
       </div>
+      <section class="stat-summary" aria-label="Reicht das Wochenbudget?">
+        <div>
+          <span class="stat-summary__value">{minutesLabel(demand.budgetPerWeek)}</span>
+          <span class="stat-summary__label">Wochenbudget (Summe)</span>
+        </div>
+        <div>
+          <span class="stat-summary__value">{minutesLabel(Math.round(demand.minutesPerWeek))}</span>
+          <span class="stat-summary__label">nötig pro Woche (theoretisch)</span>
+        </div>
+      </section>
+      <p class="section__note" role="status">
+        {demand.units === 0 ? (
+          'Keine wiederkehrenden Aufgaben angelegt.'
+        ) : demand.enough ? (
+          <>
+            <Icon name="check" size={16} /> Das Wochenbudget reicht:{' '}
+            {minutesLabel(Math.round(demand.surplus))} Puffer pro Woche.
+          </>
+        ) : (
+          `Das Wochenbudget reicht nicht: Es fehlen ${minutesLabel(Math.round(-demand.surplus))} pro Woche.`
+        )}{' '}
+        Nötig = Dauer × Anteil je Woche, z. B. alle 2 Wochen ½, alle 6 Monate ca. 1/26. Einmalige
+        Aufgaben zählen nicht.
+      </p>
       {!valid && (
         <p class="form__inline-error" role="alert">
           Bitte ganze Minuten zwischen 0 und 1440 eingeben.
@@ -265,7 +294,7 @@ export function SettingsView({ state }: { state: AppState }) {
         <h1>Einstellungen</h1>
         <p class="view__sub">Zeitbudget, Vorschau, Abgleich und Datensicherung</p>
       </header>
-      <WeeklyBudget weekly={data.budget.weekly} />
+      <WeeklyBudget weekly={data.budget.weekly} data={data} />
       <BudgetExceptions exceptions={data.budget.exceptions} today={today} />
       <section class="card">
         <h2>Vorschau</h2>
